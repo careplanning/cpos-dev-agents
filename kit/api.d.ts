@@ -1,5 +1,5 @@
 // 生成物。kit の保守者が生成器 (gen-api) で spec/cpos-openapi.json から作る。手で編集しない。
-// 生成元: CPOS OpenAPI 0.1.0 / revision main@d0d5d125 / 2026-11-15 / 1659 operations
+// 生成元: CPOS OpenAPI 0.1.0 / revision main@eda959dc9 / 2026-12-08 / 1659 operations
 
 export interface CposApi_app {
   alerts: {

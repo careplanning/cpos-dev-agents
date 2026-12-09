@@ -1,8 +1,8 @@
 {
  "generatedFrom": {
   "version": "0.1.0",
-  "revision": "main@d0d5d125",
-  "fetchedAt": "2026-11-15",
+  "revision": "main@eda959dc9",
+  "fetchedAt": "2026-12-08",
   "operations": 1659
  },
  "note": "client が実行時に読む operation の表。kit の保守者が生成器 (gen-api) で spec/cpos-openapi.json から作る。手で編集しない",

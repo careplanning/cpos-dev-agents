@@ -4,12 +4,12 @@
   "title": "CPOS (Care Planning OS) API",
   "version": "0.1.0",
   "description": "CPOS の HTTP API (公式 OpenAPI の写し)。kit の client はこれから生成する。",
-  "x-cpos-revision": "main@d0d5d125"
+  "x-cpos-revision": "main@eda959dc9"
  },
  "x-cpos-kit": {
   "version": "0.1.0",
-  "revision": "main@d0d5d125",
-  "fetchedAt": "2026-11-15",
+  "revision": "main@eda959dc9",
+  "fetchedAt": "2026-12-08",
   "operations": 1659,
   "note": "公式 OpenAPI の写し。内部情報 (x-cpos-source 等) を落としてある。kit の保守者が生成器 (gen-api) で作る。手で編集しない"
  },
