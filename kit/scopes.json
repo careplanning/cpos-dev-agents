@@ -1,9 +1,9 @@
 {
  "generatedFrom": {
   "version": "0.1.0",
-  "revision": "main@eda959dc9",
-  "fetchedAt": "2026-12-08",
-  "operations": 1659
+  "revision": "staging@60fc4f7a",
+  "fetchedAt": "2026-12-25",
+  "operations": 1806
  },
  "note": "CPOS が知る全スコープ (OpenAPI の oauth2 scopes) と、それを要求する operation の数。{appId} を含むものは雛形 (appId を入れて使う)。生成物。手で編集しない",
  "scopes": [
@@ -290,7 +290,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 13,
+   "operations": 19,
    "ns": [
     "app"
    ],
@@ -305,7 +305,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 9,
+   "operations": 15,
    "ns": [
     "app"
    ],
@@ -322,7 +322,8 @@
    "adminOnly": false,
    "operations": 7,
    "ns": [
-    "session"
+    "session",
+    "app"
    ],
    "examples": [
     "POST /api/billing/v1/check-requirements",
@@ -363,7 +364,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 13,
+   "operations": 14,
    "ns": [
     "app"
    ],
@@ -448,7 +449,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 46,
+   "operations": 48,
    "ns": [
     "app",
     "session"
@@ -460,7 +461,7 @@
    ]
   },
   {
-   "name": "care-records:ask-ai",
+   "name": "care-management-month-facts:read",
    "template": false,
    "known": true,
    "adminOnly": false,
@@ -469,7 +470,35 @@
     "app"
    ],
    "examples": [
-    "POST /api/device/records/ask"
+    "GET /api/care-management-month-facts/v1"
+   ]
+  },
+  {
+   "name": "care-management-month-facts:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 2,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "PUT /api/care-management-month-facts/v1/office",
+    "PUT /api/care-management-month-facts/v1/person"
+   ]
+  },
+  {
+   "name": "care-records:ask-ai",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 2,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/device/records/ask",
+    "POST /api/records-pipeline/ask"
    ]
   },
   {
@@ -518,7 +547,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 69,
+   "operations": 72,
    "ns": [
     "session",
     "app"
@@ -549,15 +578,15 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 75,
+   "operations": 80,
    "ns": [
     "app",
     "session"
    ],
    "examples": [
     "POST /api/care-records/v1/batch-records",
-    "POST /api/care-records/v1/day-service/arrival-vitals",
-    "POST /api/care-records/v1/day-service/batch-fluid"
+    "POST /api/care-records/v1/day-service/absence",
+    "POST /api/care-records/v1/day-service/arrival-vitals"
    ]
   },
   {
@@ -610,13 +639,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 2,
+   "operations": 3,
    "ns": [
     "app"
    ],
    "examples": [
     "GET /api/care-schedule-exceptions",
-    "GET /api/care-schedule-exceptions/{id}"
+    "GET /api/care-schedule-exceptions/{id}",
+    "GET /api/care-schedule-exceptions/periods"
    ]
   },
   {
@@ -624,7 +654,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 3,
+   "operations": 5,
    "ns": [
     "app"
    ],
@@ -708,7 +738,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 9,
+   "operations": 13,
    "ns": [
     "app"
    ],
@@ -723,7 +753,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 9,
+   "operations": 18,
    "ns": [
     "app"
    ],
@@ -731,6 +761,36 @@
     "POST /api/care-service-actuals/v1",
     "PUT /api/care-service-actuals/v1/{id}",
     "POST /api/care-service-actuals/v1/{id}/reopen"
+   ]
+  },
+  {
+   "name": "care-usage-plans:read",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 6,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "GET /api/care-usage-plans/v1",
+    "GET /api/care-usage-plans/v1/{id}",
+    "GET /api/care-usage-plans/v1/planned-codes"
+   ]
+  },
+  {
+   "name": "care-usage-plans:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 5,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "PUT /api/care-usage-plans/v1",
+    "POST /api/care-usage-plans/v1/{id}/issue",
+    "POST /api/care-usage-plans/v1/{id}/withdraw"
    ]
   },
   {
@@ -753,6 +813,21 @@
    ],
    "examples": [
     "GET /api/platform/claims/summary"
+   ]
+  },
+  {
+   "name": "e2e-harness:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 8,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/maintenance/test-fixtures/persons",
+    "GET /api/maintenance/test-fixtures/persons/{insuredNumber}",
+    "DELETE /api/maintenance/test-fixtures/persons/{insuredNumber}"
    ]
   },
   {
@@ -816,14 +891,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 11,
+   "operations": 12,
    "ns": [
     "app"
    ],
    "examples": [
     "GET /api/facilities",
-    "POST /api/facilities",
-    "GET /api/facilities/{facilityId}/bath-schedule/{weekStart}"
+    "GET /api/facilities/{facilityId}/bath-schedule/{weekStart}",
+    "GET /api/facilities/{facilityId}/business-diary/{date}"
    ]
   },
   {
@@ -831,14 +906,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 7,
+   "operations": 12,
    "ns": [
     "app"
    ],
    "examples": [
+    "POST /api/facilities",
     "PUT /api/facilities/{id}",
-    "DELETE /api/facilities/{id}",
-    "PUT /api/facilities/{id}/billing-settings"
+    "DELETE /api/facilities/{id}"
    ]
   },
   {
@@ -917,11 +992,12 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 1,
+   "operations": 2,
    "ns": [
     "app"
    ],
    "examples": [
+    "GET /api/facilities/{facilityId}/business-diary/days",
     "GET /api/facilities/{facilityId}/modules"
    ]
   },
@@ -969,11 +1045,38 @@
    ]
   },
   {
+   "name": "facility-staff:transport:read",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 2,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "GET /api/facilities/{facilityId}/staff/{id}/transport-attributes",
+    "GET /api/platform/facility-staff/transport-attributes"
+   ]
+  },
+  {
+   "name": "facility-staff:transport:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 1,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "PUT /api/facilities/{facilityId}/staff/{id}/transport-attributes"
+   ]
+  },
+  {
    "name": "facility-staff:write",
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 8,
+   "operations": 9,
    "ns": [
     "app"
    ],
@@ -982,6 +1085,15 @@
     "PUT /api/facilities/{facilityId}/staff/{id}",
     "POST /api/facilities/{facilityId}/staff/{id}/deactivate"
    ]
+  },
+  {
+   "name": "facility-users:contract-start",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 0,
+   "ns": [],
+   "examples": []
   },
   {
    "name": "facility-users:export",
@@ -1011,11 +1123,24 @@
    ]
   },
   {
+   "name": "facility-users:import-preview",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 1,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/care-plan-csv/hosoku-import/preview"
+   ]
+  },
+  {
    "name": "facility-users:read",
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 5,
+   "operations": 8,
    "ns": [
     "app"
    ],
@@ -1300,14 +1425,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 4,
+   "operations": 5,
    "ns": [
     "app"
    ],
    "examples": [
     "PUT /api/life/assessments",
     "DELETE /api/life/assessments/{id}",
-    "PUT /api/life/feedbacks"
+    "POST /api/life/assessments/import/tricare"
    ]
   },
   {
@@ -1415,7 +1540,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 4,
+   "operations": 5,
    "ns": [
     "app"
    ],
@@ -1430,14 +1555,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 3,
+   "operations": 4,
    "ns": [
     "app"
    ],
    "examples": [
     "POST /api/ltc-web/access-policies/seed",
     "PUT /api/ltc-web/settings/{facilityId}",
-    "POST /api/ltc-web/settings/{facilityId}/test-connection"
+    "PUT /api/ltc-web/settings/{facilityId}/careplan-send-channel"
    ]
   },
   {
@@ -1460,14 +1585,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 10,
+   "operations": 16,
    "ns": [
     "app"
    ],
    "examples": [
     "GET /api/assignment-end-dates/v1/preview",
     "POST /api/master-users/{insuredNumber}/geocode",
-    "POST /api/platform/geo/geocode-missing"
+    "POST /api/master-users/care-limit-units-history/import"
    ]
   },
   {
@@ -1490,14 +1615,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 5,
+   "operations": 12,
    "ns": [
     "app"
    ],
    "examples": [
-    "POST /api/migration-jobs/v1",
-    "POST /api/migration-jobs/v1/{id}/cancel",
-    "POST /api/migration-jobs/v1/{id}/pause"
+    "POST /api/care-schedules/import/tricare/v1/apply",
+    "POST /api/care-schedules/import/tricare/v1/preview",
+    "POST /api/care-schedules/import/tricare/v1/remove/apply"
    ]
   },
   {
@@ -1524,6 +1649,35 @@
    ],
    "examples": [
     "POST /api/office/convert"
+   ]
+  },
+  {
+   "name": "operational-records:read",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 2,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "GET /api/operational-records",
+    "GET /api/operational-records/{id}"
+   ]
+  },
+  {
+   "name": "operational-records:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 3,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/operational-records",
+    "PUT /api/operational-records/{id}",
+    "DELETE /api/operational-records/{id}"
    ]
   },
   {
@@ -1590,7 +1744,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 4,
+   "operations": 5,
    "ns": [
     "app"
    ],
@@ -1605,7 +1759,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 8,
+   "operations": 9,
    "ns": [
     "app"
    ],
@@ -1643,6 +1797,49 @@
     "GET /api/providers",
     "GET /api/providers/{id}",
     "PUT /api/providers/{id}"
+   ]
+  },
+  {
+   "name": "provision:read",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 3,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "GET /api/provision/v2/plans",
+    "GET /api/provision/v2/plans/{id}",
+    "GET /api/provision/v2/rows"
+   ]
+  },
+  {
+   "name": "provision:submit",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 1,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/provision/v2/plans/{id}/mark-submitted"
+   ]
+  },
+  {
+   "name": "provision:write",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 6,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "POST /api/provision/v2/plans",
+    "PUT /api/provision/v2/plans/{id}",
+    "POST /api/provision/v2/plans/{id}/confirm"
    ]
   },
   {
@@ -2139,7 +2336,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 8,
+   "operations": 9,
    "ns": [
     "app"
    ],
@@ -2245,8 +2442,7 @@
    "adminOnly": false,
    "operations": 2,
    "ns": [
-    "app",
-    "session"
+    "app"
    ],
    "examples": [
     "GET /api/visit-checkins",
@@ -2258,15 +2454,15 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 3,
+   "operations": 4,
    "ns": [
     "app",
     "session"
    ],
    "examples": [
     "POST /api/visit-checkins",
-    "POST /api/visit-checkins/reassign",
-    "POST /api/visit-checkins/reconcile"
+    "PATCH /api/visit-checkins/{id}",
+    "POST /api/visit-checkins/reassign"
    ]
   },
   {
@@ -2307,14 +2503,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 5,
+   "operations": 9,
    "ns": [
     "app"
    ],
    "examples": [
-    "POST /api/welfare-equipment/v2/monthly-actuals/preview",
-    "POST /api/welfare-equipment/v2/monthly-closes/{closeId}/close",
-    "POST /api/welfare-equipment/v2/monthly-closes/{closeId}/export"
+    "POST /api/welfare-equipment/v2/billing-policies",
+    "POST /api/welfare-equipment/v2/billing-policies/{policyId}/confirm",
+    "POST /api/welfare-equipment/v2/billing-policies/{policyId}/delete"
    ]
   },
   {
@@ -2322,7 +2518,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 3,
+   "operations": 5,
    "ns": [
     "app"
    ],
@@ -2367,12 +2563,13 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 1,
+   "operations": 2,
    "ns": [
     "app"
    ],
    "examples": [
-    "POST /api/welfare-equipment/v2/handoffs"
+    "POST /api/welfare-equipment/v2/handoffs",
+    "GET /api/welfare-equipment/v2/handoffs/destinations"
    ]
   },
   {
@@ -2406,6 +2603,19 @@
    ]
   },
   {
+   "name": "welfare-equipment:person-read",
+   "template": false,
+   "known": true,
+   "adminOnly": false,
+   "operations": 1,
+   "ns": [
+    "app"
+   ],
+   "examples": [
+    "GET /api/welfare-equipment/v2/person-equipment"
+   ]
+  },
+  {
    "name": "welfare-equipment:plan-approve",
    "template": false,
    "known": true,
@@ -2423,7 +2633,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 5,
+   "operations": 6,
    "ns": [
     "app"
    ],
@@ -2438,7 +2648,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 64,
+   "operations": 68,
    "ns": [
     "app"
    ],
@@ -2453,14 +2663,14 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 8,
+   "operations": 9,
    "ns": [
     "app"
    ],
    "examples": [
+    "POST /api/welfare-equipment/v2/assets",
     "POST /api/welfare-equipment/v2/assets/{assetId}/movements",
-    "POST /api/welfare-equipment/v2/maintenance-jobs",
-    "POST /api/welfare-equipment/v2/maintenance-jobs/{jobId}/release"
+    "POST /api/welfare-equipment/v2/maintenance-jobs"
    ]
   },
   {
@@ -2468,12 +2678,13 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 2,
+   "operations": 3,
    "ns": [
     "app"
    ],
    "examples": [
     "POST /api/welfare-equipment/v2/consents/{consentId}/withdraw",
+    "POST /api/welfare-equipment/v2/contracts/{contractId}/void",
     "POST /api/welfare-equipment/v2/monitorings/{sessionId}/void"
    ]
   },
@@ -2482,7 +2693,7 @@
    "template": false,
    "known": true,
    "adminOnly": false,
-   "operations": 65,
+   "operations": 66,
    "ns": [
     "app"
    ],

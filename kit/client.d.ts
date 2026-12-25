@@ -1,5 +1,6 @@
 export interface FacilityScope {
-  mode: 'all' | 'limited' | 'unknown';
+  /** 本物と KIT 模擬サーバは 'all' / 'list' / 'unknown'。'limited' は 0.17 までの模擬サーバだけが返した値 (残すのは型の互換のため) */
+  mode: 'all' | 'list' | 'unknown' | 'limited';
   allowedFacilityIds: string[] | null;
   managerFacilityIds: string[] | null;
 }
@@ -32,6 +33,18 @@ export interface Facility {
   [extra: string]: unknown;
 }
 
+/** 介護度の期間の履歴 1 件。 */
+export interface CareLevelPeriod {
+  careLevel: string;
+  /** YYYY-MM-DD */
+  validFrom: string;
+  /** null は認定期間が続いていることを表す。 */
+  validTo?: string | null;
+  certifiedAt?: string | null;
+  source?: string | null;
+  note?: string | null;
+}
+
 /** 利用者 (介護を受ける人)。本物の一意キーは masterUserId (id は無い)。 */
 export interface MasterUser {
   /** 不変 ID。利用者を指すキー・保存するキーはこれ */
@@ -48,6 +61,24 @@ export interface MasterUser {
   isActive?: boolean;
   status?: string;
   facilityIds?: string[];
+  gender?: 'male' | 'female' | string | null;
+  postalCode?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  insurerNumber?: string | null;
+  certificationStartDate?: string | null;
+  certificationEndDate?: string | null;
+  /** 介護度の期間の履歴。履歴が正で、careLevel は今の認定の写し。 */
+  careLevelHistory?: CareLevelPeriod[] | null;
+  primaryDoctorName?: string | null;
+  primaryDoctorPhone?: string | null;
+  primaryDoctorOrg?: string | null;
+  careManagerName?: string | null;
+  careManagerOrg?: string | null;
+  extras?: Record<string, unknown>;
+  organizationId?: string;
+  createdAt?: string;
+  updatedAt?: string;
   [extra: string]: unknown;
 }
 

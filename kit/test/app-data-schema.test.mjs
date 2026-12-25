@@ -68,3 +68,15 @@ test('KIT 模擬サーバ: manifest に schema があれば、合わない data 
   const free = await c.appData('demo').create('free', { anything: [1, 2] }, { facilityId: 'fac_sakura' });
   assert.ok(free.id);
 });
+
+test('validateManifest: writeRoles は app-token / admin の空でない配列だけ、管理系 scope は App Token に付けられない', () => {
+  const base = { appId: 'demo', name: 'x', url: 'https://demo.example', apiTokenScopes: ['facilities:read'] };
+  assert.equal(validateManifest({ ...base, resources: [{ name: 'notes', writeRoles: ['app-token'] }] }).ok, true);
+  for (const bad of [[], null, 'admin', ['staff']]) {
+    const r = validateManifest({ ...base, resources: [{ name: 'notes', writeRoles: bad }] });
+    assert.equal(r.ok, false); assert.match(r.errors[0], /writeRoles/);
+  }
+  for (const s of ['users:admin', 'organizations:provision', 'e2e-harness:write']) {
+    assert.equal(validateManifest({ ...base, apiTokenScopes: [s] }).ok, false);
+  }
+});

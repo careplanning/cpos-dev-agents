@@ -75,6 +75,17 @@
             "type": "string",
             "description": "管理画面での表示名 (任意)"
           },
+          "writeRoles": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "app-token",
+                "admin"
+              ]
+            },
+            "description": "書き込める人を絞る宣言。書かなければ職員も書ける。絞るときだけ書く (空配列・知らない値は CPOS の取込が止まる)"
+          },
           "schema": {
             "type": "object",
             "description": "data の形の宣言 (JSON Schema の部分集合)。使えるキーワードは type / properties / required / items / enum / additionalProperties / description / format(date, date-time) だけ。トップは type: 'object' で properties を 1 つ以上。CPOS の書込照合は既定で報告のみ、APP_DATA_SCHEMA_ENFORCE=true で 400。KIT 模擬サーバは常に 400 (kit/app-data-schema.js が CPOS と同じ規則で検査する)"

@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 
 // CPOS の OAUTH_FORBIDDEN_SCOPES と同じ (2026-10-23 の CPOS から)
-const OAUTH_FORBIDDEN_SCOPES = ['apps:admin', 'users:admin', 'organizations:provision'];
+const OAUTH_FORBIDDEN_SCOPES = ['apps:admin', 'users:admin', 'organizations:provision', 'e2e-harness:write'];
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SEED_PATH = resolve(here, 'seed.json');
@@ -171,6 +171,21 @@ function buildFakeCpos(opts = {}) {
     fail(res, 400, 'schema_mismatch', `data が ${appId}/${resource} の Manifest 宣言と合いません`, 'cpos.manifest.json の resources[].schema と data の形を揃えてください (本物は既定で報告のみ、APP_DATA_SCHEMA_ENFORCE=true で 400)', { issues: issues.slice(0, 20) });
     return true;
   };
+  // manifest の resources[].writeRoles (書き込める人の宣言)。本物と同じく、宣言は AppData の名前 (:appId) が manifest の
+  // appId のときだけ当てる。同じ名前の宣言が複数あれば、全部に入る人だけ。宣言が無ければ null (絞らない)
+  const WRITE_ROLES = ['app-token', 'admin'];
+  const manifestAppId = readManifest(opts.manifest)?.appId;
+  function declaredWriteRoles(appId, resource) {
+    if (appId !== manifestAppId) return null;
+    let roles = null;
+    for (const r of manifestResources) {
+      if (!r || r.name !== resource || r.writeRoles === undefined || r.writeRoles === null) continue;
+      const known = Array.isArray(r.writeRoles) ? WRITE_ROLES.filter((x) => r.writeRoles.includes(x)) : [];
+      const declared = known.length ? known : WRITE_ROLES;   // 読めない宣言は「職員は書けない」に倒す (本物と同じ)
+      roles = roles ? roles.filter((x) => declared.includes(x)) : declared;
+    }
+    return roles;
+  }
   const state = {
     appData: new Map(), // key `${appId}/${resource}` → Map<id, record>
     requests: [],
@@ -273,7 +288,9 @@ function buildFakeCpos(opts = {}) {
     return { error: [401, 'unauthenticated', 'ログインしていません', 'サーバ間なら Authorization: Bearer cpos_app_... を付けてください。ブラウザなら /api/auth/login?next=<戻り先> でログインしてください (KIT 模擬サーバでは誰として入るか選ぶだけ)'] };
   }
 
-  function facilityCheck(actor, req, { required }) {
+  // allowOutside: 許可・所属の外の事業所を指していてもここでは断らない (AppData だけ。本物は読みを組織内の閲覧で広げ、
+  // 書く先は呼んだ側で照らす)。知らない事業所は 404 のまま
+  function facilityCheck(actor, req, { required, allowOutside = false }) {
     const fid = req.headers['x-cpos-facility-id'] || new URL(req.url, 'http://x').searchParams.get('facilityId');
     if (!fid) {
       if (!required && Array.isArray(actor.allowedFacilityIds) && actor.authMethod !== 'session') {   // Cookie セッションは割り当て事業所だけを返す (本物と同じ)。400 になるのはトークンだけ
@@ -287,16 +304,62 @@ function buildFakeCpos(opts = {}) {
       // 本物: { error: "facility <id> が見つかりません" } の 404
       return { error: [404, 'facility_not_found', `facility ${fid} が見つかりません`, 'cpos.facilities.list() の id を使ってください'] };
     }
-    if (Array.isArray(actor.allowedFacilityIds) && !actor.allowedFacilityIds.includes(fid)) {
+    if (Array.isArray(actor.allowedFacilityIds) && !actor.allowedFacilityIds.includes(fid) && !allowOutside) {
       return { error: [403, 'facility_forbidden', `事業所 ${fid} はこのトークン (またはユーザー) に許可されていません`, '許可された事業所は /api/auth/me の facilityScope.allowedFacilityIds か /api/platform/me の token.allowedFacilityIds にあります。null なら全事業所です'] };
     }
     return { facilityId: fid };
   }
 
+  // 本物の /api/auth/me と同じく 'all' か 'list'。以前は 'limited' を返していて、
+  // 'limited' を「範囲が分からない」と扱うアプリ (shift・billing) の試験が本物と食い違った (KIT-13)
   function scopeOf(actor) {
     const ids = actor.allowedFacilityIds;
-    return { mode: ids === null ? 'all' : 'limited', allowedFacilityIds: ids, managerFacilityIds: actor.user?.role === 'manager' ? ids : null };
+    if (!Array.isArray(ids)) return { mode: 'all', allowedFacilityIds: null, managerFacilityIds: null };
+    return { mode: 'list', allowedFacilityIds: [...ids], managerFacilityIds: actor.user?.role === 'manager' ? [...ids] : [] };
   }
+
+  // ---- AppData の事業所の境界 (本物の AppData の実装を写した。KIT-13) ----
+  // トークン (App Token・PAT): allowedFacilityIds が空でなければ、その事業所の記録だけ。事業所の無い記録も通さない。
+  // 空・null は組織全体。
+  // Cookie セッション: admin と manager (全社の管理職) は全部 (manager も読み書きとも組織全体。本物の 2026-11 の決め)。
+  // それ以外 (職員) が書くのは割り当て事業所の記録と、事業所の無い記録。
+  // 読むのは本物の既定 (組織内の閲覧が ON) と同じく、所属の外でも利用者の付いた記録 (機密は除く)。manager は全部読める。
+  const nonEmptyStr = (v) => typeof v === 'string' && v.trim() !== '';
+  const isAdminRole = (role) => role === 'admin' || role === 'super_admin';
+  const tokenAllowedIds = (actor) => (actor.authMethod !== 'session' && Array.isArray(actor.allowedFacilityIds) && actor.allowedFacilityIds.length > 0 ? actor.allowedFacilityIds : null);
+  const sessionAllowedIds = (actor) => (actor.authMethod === 'session' && !isAdminRole(actor.user?.role) && actor.user?.role !== 'manager' && Array.isArray(actor.allowedFacilityIds) ? actor.allowedFacilityIds : null);
+  // writeRoles の宣言のある resource に、この actor が書けるか (本物と同じ)。App Token は 'app-token'、
+  // admin の Cookie と admin 本人の個人アクセストークンは 'admin'。本人の分からない cpos_pat_ は断る
+  const mayWriteDeclared = (actor, roles) => (actor.tokenType === 'app' ? roles.includes('app-token') : roles.includes('admin') && isAdminRole(actor.user?.role));
+  const hasEnvelopePerson = (rec) => nonEmptyStr(rec.insuredNumber) || nonEmptyStr(rec.masterUserId);
+  function recordInActorScope(actor, rec, { read = false } = {}) {
+    const tok = tokenAllowedIds(actor);
+    if (tok && !(rec.facilityId && tok.includes(rec.facilityId))) return false;
+    const ses = sessionAllowedIds(actor);
+    if (ses && rec.facilityId && !ses.includes(rec.facilityId)) {
+      if (!read) return false;
+      return rec.confidential !== true && hasEnvelopePerson(rec);
+    }
+    return true;
+  }
+  // admin 以外の Cookie (manager・職員) が書く先に知らない事業所を名指ししたか。本物は存在しない事業所を 404 で隠す
+  // (manager も admin と違って素通しではない)。admin は本物でも確かめないので素通し
+  const unknownFacilityForSession = (actor, fid) => actor.authMethod === 'session' && !isAdminRole(actor.user?.role) && fid !== null && fid !== undefined && fid !== '' && !(typeof fid === 'string' && facilityById.has(fid));
+  const normalizedFacilityId = (v) => (typeof v === 'string' && v !== '' ? v : null);
+  // 本物の nextUpdatedAt: 更新後の updatedAt は必ず前より後 (同じミリ秒の書込みで前提条件が通らないように)
+  const nextUpdatedAt = (prev) => { const now = Date.now(); const p = typeof prev === 'string' ? Date.parse(prev) : NaN; return new Date(Number.isFinite(p) && p >= now ? p + 1 : now).toISOString(); };
+  const sameUpdatedAt = (stored, expected) => typeof stored === 'string' && stored !== '' && (stored === expected || (Number.isFinite(Date.parse(stored)) && Date.parse(stored) === Date.parse(expected)));
+  function parseExpectedUpdatedAt(body) {
+    if (!body || typeof body !== 'object' || body.expectedUpdatedAt === undefined) return { kind: 'absent' };
+    const v = body.expectedUpdatedAt;
+    if (typeof v !== 'string') return { kind: 'invalid' };
+    const s = v.trim();
+    if (s === '' || s.length > 64 || !Number.isFinite(Date.parse(s))) return { kind: 'invalid' };
+    return { kind: 'present', value: s };
+  }
+  const hasScope = (actor, scope) => { const have = actor.scopes ?? []; return have.includes('*') || have.includes(scope) || have.some((s) => s.endsWith(':*') && scope.startsWith(s.slice(0, -1))); };
+  const STALE_RECORD_ERROR = '他の端末で先に更新されています。最新の内容を読み込み直してください。';
+  const staleRecord = (res, current) => json(res, 409, { error: STALE_RECORD_ERROR, code: 'stale_record', current, hint: '記録を読み込み直し (GET)、その updatedAt を expectedUpdatedAt にして保存し直してください' });
 
   // ---- ルート ------------------------------------------------------------
   async function handle(req, res) {
@@ -770,13 +833,30 @@ function buildFakeCpos(opts = {}) {
       if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(appId)) return fail(res, 400, 'invalid_app_id', `appId ${appId} の形式が違います`, '英小文字・数字・_・- で 64 字まで。cpos.manifest.json の appId と同じものを使ってください');
       // 本物 (ステージングで確認): resource は a-z 0-9 ハイフンのみ。camelCase は 400
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(resource)) return fail(res, 400, 'invalid_resource', 'resource の形式が不正です (許可: a-z 0-9 ハイフン, 1-64 文字, 先頭は英数字)', `resource 名を英小文字とハイフンにしてください (例 transport-plans)。cpos.manifest.json の resources と揃えます`);
-      if (!requireScope(actor, res, `app-data:${appId}:${m === 'GET' ? 'read' : 'write'}`)) return;
-      const fc = facilityCheck(actor, req, { required: false });
+      // 本物: 所属の事業所の無い本人のトークンは、どの口にも通さない (空の範囲を「組織全体」と読ませない)
+      if (actor.authMethod === 'personal_access_token' && Array.isArray(actor.allowedFacilityIds) && actor.allowedFacilityIds.length === 0) {
+        return fail(res, 403, 'facility_membership_required', '所属の事業所が決まっていない (またはトークンの事業所が所属と重なっていない) ため、このトークンは使えません。管理者に所属の事業所の登録 (またはトークンの事業所の見直し) を頼んでください。', 'ログインした人に事業所を割り当ててから、もう一度つないでください', { reasonCode: 'facility-membership-required' });
+      }
+      // 本物: GET は read、POST・PUT は write、DELETE は read を見てから (記録の有無を漏らさない) delete
+      if (!requireScope(actor, res, `app-data:${appId}:${m === 'GET' || m === 'DELETE' ? 'read' : 'write'}`)) return;
+      // 書き込める人を絞る宣言 (writeRoles)。本文と記録の有無を見る前に断る。読むのは今までどおり (本物と同じ)
+      const writeRoles = m === 'GET' ? null : declaredWriteRoles(appId, resource);
+      if (writeRoles && !mayWriteDeclared(actor, writeRoles)) {
+        return fail(res, 403, 'app_data_write_restricted', 'この記録は、管理者がアプリの画面から保存するものです。ここからは作成・変更・削除できません。内容を変える必要があるときは、事業所の管理者に頼んでください。',
+          `cpos.manifest.json の resources[].writeRoles (${appId}/${resource}: ${writeRoles.join('・') || 'なし'}) に入る人だけが書けます。${writeRoles.includes('app-token')
+            ? '職員の操作で書くなら、アプリのサーバで権限を確かめてから App Token で書きます'
+            : 'この宣言では App Token でも書けません。管理者本人の Cookie で書くか、だれが書いてよい記録かを決め直して宣言を見直します'}`);
+      }
+      // 要求の事業所 (ヘッダか ?facilityId=) を見るのは一覧と作成だけ。1 件の GET・PUT・DELETE は見ず、鍵の範囲と記録の
+      // 事業所だけで決める。無くても 400 にはしない (一覧は許可された事業所の分、作成は本文の facilityId で決まる。本物と同じ)。
+      // 事業所を限ったトークンが一覧で外の事業所を指すと 403。作成は、指した事業所ではなく作る記録の事業所で断る
+      const requested = req.headers['x-cpos-facility-id'] || url.searchParams.get('facilityId');
+      const fc = !id && requested ? facilityCheck(actor, req, { required: false, allowOutside: m === 'POST' || !tokenAllowedIds(actor) }) : { facilityId: null };
       if (fc.error) return fail(res, ...fc.error);
       const key = `${appId}/${resource}`;
       if (!state.appData.has(key)) state.appData.set(key, new Map());
       const store = state.appData.get(key);
-      const visible = () => [...store.values()].filter((r) => !fc.facilityId || r.facilityId === fc.facilityId || r.facilityId === null);
+      const visible = () => [...store.values()].filter((r) => (!fc.facilityId || r.facilityId === fc.facilityId || r.facilityId === null) && recordInActorScope(actor, r, { read: true }));
       if (!id && m === 'GET') {
         // ?insuredNumber= は封筒の利用者で絞る。番号・mu・過去の番号・仮番号のどれで来ても、本人の全キーで引く (本物と同じ。
         // キーが変わる前に保存した行も落とさない)。封筒に利用者の無い行 (data の中にしか本人がいない行) は当たらない
@@ -793,6 +873,19 @@ function buildFakeCpos(opts = {}) {
         const body = await readBody(req);
         if (body.__invalid || !body.data || typeof body.data !== 'object') return fail(res, 400, 'data_required', 'data (object) が必要です', 'POST の本文は { "data": { ... } } です。cpos.appData(appId).create(resource, data) を使えば形は合います');
         if (schemaMismatch(res, appId, resource, body.data)) return;
+        // 事業所を限ったトークンは、その外の事業所 (と事業所なし) には作れない。本物と同じ 403 と文
+        // 本物と同じ式: (body.facilityId ?? 要求の事業所) || null。空文字は事業所なし。文字列でない値は外として断る
+        const targetFac = (body.facilityId ?? fc.facilityId) || null;
+        const tokIds = tokenAllowedIds(actor);
+        if (tokIds && !(typeof targetFac === 'string' && tokIds.includes(targetFac))) {
+          return fail(res, 403, 'facility_forbidden', targetFac
+            ? 'この事業所の記録は、このトークンでは作れません。使える事業所を選び直すか、管理者にトークンの事業所の見直しを頼んでください。'
+            : '事業所が決まっていないため、この記録は作れません。このトークンで作れるのは、使える事業所の記録だけです。事業所を選んでから作るか、事業所に属さない記録は管理者に作成を頼んでください。',
+          '作る記録の facilityId を、トークンに許可された事業所 (allowedFacilityIds) にしてください', { allowedFacilityIds: tokIds });
+        }
+        if (unknownFacilityForSession(actor, targetFac)) return fail(res, 404, 'facility_not_found', 'Not found', '作る記録の facilityId を、cpos.facilities.list() にある事業所にしてください');
+        const sesIds = sessionAllowedIds(actor);
+        if (sesIds && targetFac && !(typeof targetFac === 'string' && sesIds.includes(targetFac))) return fail(res, 403, 'facility_forbidden', `事業所 ${targetFac} へのアクセス権がありません`, 'ログインした人に割り当てられた事業所の記録だけ作れます');
         const now = new Date().toISOString();
         // 封筒の利用者 (本文の insuredNumber。番号・mu・過去の番号・仮番号のどれでも)。本人に着地すれば保存キーに揃えて mu を付ける。
         // insuredNumber が無く masterUserId だけ来たときは、それで本人を引けたときだけ付ける (2026-09-26 に CPOS に入る挙動)
@@ -803,17 +896,36 @@ function buildFakeCpos(opts = {}) {
         return json(res, 201, rec);
       }
       if (id && m === 'GET') {
+        // 本物は要求の事業所と照らさない。返った記録の facilityId は、アプリが今の事業所と照らす
         const rec = store.get(id);
-        if (!rec || !visible().includes(rec)) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
+        if (!rec || !recordInActorScope(actor, rec, { read: true })) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
         return json(res, 200, rec);
       }
       if (id && m === 'PUT') {
-        const rec = store.get(id);
-        if (!rec) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
         const body = await readBody(req);
+        // 楽観ロック (本物と同じ)。expectedUpdatedAt を付けると、保存されている updatedAt と違えば書かずに 409 stale_record
+        const pre = parseExpectedUpdatedAt(body);
+        if (pre.kind === 'invalid') return fail(res, 400, 'invalid_expected_updated_at', 'expectedUpdatedAt は日時の文字列 (ISO 8601) で指定してください', '読んだときの記録の updatedAt をそのまま送ってください');
+        const rec = store.get(id);
+        if (!rec) return pre.kind === 'present' ? staleRecord(res, null) : fail(res, 404, 'not_found', `${resource}/${id} はありません`);
+        // 事業所の外の記録は 404 で隠す (本物と同じ)
+        if (!recordInActorScope(actor, rec)) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
         // data は省ける (本物と同じ。封筒だけ付け直すとき)。送るなら object
         if (body.__invalid || (body.data !== undefined && (!body.data || typeof body.data !== 'object'))) return fail(res, 400, 'data_required', 'data (object) が必要です');
         if (body.data !== undefined && schemaMismatch(res, appId, resource, body.data)) return;
+        // 事業所の付け替え先も同じ境界で確かめる (本物と同じ。事業所なし・外の事業所へは 403)
+        const moveTo = body.facilityId !== undefined && normalizedFacilityId(body.facilityId) !== normalizedFacilityId(rec.facilityId) ? { to: normalizedFacilityId(body.facilityId) } : null;
+        if (moveTo) {
+          const tokIds = tokenAllowedIds(actor);
+          if (tokIds && !(moveTo.to && tokIds.includes(moveTo.to))) {
+            return fail(res, 403, 'facility_forbidden', `この API トークンは事業所 ${moveTo.to ?? '(未指定)'} へのレコード移動権限がありません`, '移す先を、トークンに許可された事業所 (allowedFacilityIds) にしてください', { allowedFacilityIds: tokIds });
+          }
+          if (unknownFacilityForSession(actor, moveTo.to)) return fail(res, 404, 'facility_not_found', 'Not found', '移す先を、cpos.facilities.list() にある事業所にしてください');
+          const sesIds = sessionAllowedIds(actor);
+          if (sesIds && moveTo.to && !sesIds.includes(moveTo.to)) return fail(res, 403, 'facility_forbidden', `事業所 ${moveTo.to} へのアクセス権がありません`, 'ログインした人に割り当てられた事業所へだけ移せます');
+        }
+        // 読める actor (read を持つ) にだけ今の記録を返す。write だけなら current: null (本物と同じ)
+        if (pre.kind === 'present' && !sameUpdatedAt(rec.updatedAt, pre.value)) return staleRecord(res, hasScope(actor, `app-data:${appId}:read`) ? rec : null);
         // 封筒の利用者。送らなければ今のまま。insuredNumber を送れば保存キーに揃え、別の人にしたら mu も付け直す。
         // null / "" は紐づけを外す。masterUserId だけ変えて来たら、それで本人を引けたときだけ付け替える
         // (2026-09-26 に CPOS に入る挙動。それより前の CPOS は PUT の insuredNumber を揃えずにそのまま入れる)
@@ -828,11 +940,20 @@ function buildFakeCpos(opts = {}) {
           if (p.resolved) { rec.insuredNumber = p.insuredNumber; rec.masterUserId = p.masterUserId; }
         }
         if (body.data !== undefined) rec.data = body.data;
-        stampMasterUserId(rec); rec.updatedAt = new Date().toISOString();
+        if (moveTo) rec.facilityId = moveTo.to ?? '';
+        stampMasterUserId(rec); rec.updatedAt = nextUpdatedAt(rec.updatedAt);
         return json(res, 200, rec);
       }
       if (id && m === 'DELETE') {
-        if (!store.delete(id)) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
+        const rec = store.get(id);
+        if (!rec || !recordInActorScope(actor, rec)) return fail(res, 404, 'not_found', `${resource}/${id} はありません`);
+        // 本物は記録が見えると分かってから app-data:<appId>:delete を求める (write では消せない)
+        if (!requireScope(actor, res, `app-data:${appId}:delete`)) return;
+        // Cookie セッションは admin・manager だけが消せる (本物の既定のロール)
+        if (actor.authMethod === 'session' && !['admin', 'super_admin', 'manager'].includes(actor.user?.role)) {
+          return fail(res, 403, 'role_forbidden', `権限が不足しています (resource=app-data:${appId}, action=delete)。ログインユーザー ${actor.user?.email ?? '?'} のロールは「${actor.user?.role ?? 'none'}」です。このロールでは app-data:${appId}:delete を実行できません。`, '削除は admin か manager のロールの人が行います');
+        }
+        store.delete(id);
         res.writeHead(204); return res.end();
       }
     }

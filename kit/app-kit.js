@@ -56,7 +56,7 @@ export function facilityScopeOf(me) {
   const raw = me?.facilityScope;
   if (raw && typeof raw === 'object') {
     if (raw.mode === 'all') return { mode: 'all' };
-    // mode の名前は実装によって違う (KIT 模擬サーバは 'limited'、既存アプリは 'list' を期待)。
+    // mode の名前は本物も KIT 模擬サーバも 'list' (0.17 までの模擬サーバは 'limited' を返していた)。
     // Cookie 系統の本物の形はまだ確認できていない (課題 #12) ので、**名前ではなく中身で判断する**:
     // 事業所 ID の配列があれば、それが見てよい範囲。無ければ unknown。
     if (Array.isArray(raw.allowedFacilityIds)) return { mode: 'list', ids: ids(raw.allowedFacilityIds) };
@@ -166,7 +166,7 @@ export async function resolveLogin({ cookie, url }, o) {
   if (id) {
     const maxAgeSec = o.maxAgeSec ?? 12 * 3600;
     const session = { ...id, exp: Math.floor(Date.now() / 1000) + maxAgeSec };
-    const secure = o.secure ?? !/^http:\/\/(127\.0\.0\.1|localhost)\b/.test(String(url ?? ''));
+    const secure = o.secure ?? !isLoopbackHttp(url);
     return { ok: true, session, setCookie: sessionCookie(name, sealSession(session, o.secret), { maxAgeSec, secure }) };
   }
   return { ok: false, redirectTo: loginUrl({ cposBaseUrl: o.cposBaseUrl, next: o.appUrl ?? url }) };
@@ -198,7 +198,7 @@ export async function resolveLogin({ cookie, url }, o) {
  *   });
  */
 export async function requireLogin(req, res, o) {
-  const url = o.appUrl ?? `http://${req.headers?.host}${req.url}`;
+  const url = o.appUrl ?? `http://${hostOf(req)}${pathAndQueryOf(req)}`;
   const r = await resolveLogin({ cookie: req.headers?.cookie, url }, { ...o, appUrl: url });
   if (r.ok) {
     if (r.setCookie) res.setHeader('Set-Cookie', r.setCookie);
@@ -336,12 +336,18 @@ export function sameCookieDomain(appUrl, cposBaseUrl) {
  *              Google アカウントを持たない運用端末のため。人が使う本番は cookie / oauth
  *   'auto'   = appUrl (無ければその要求の URL) と cposBaseUrl が同じ cookie ドメインなら cookie、違えば oauth
  *
- * @param {{ cposBaseUrl: string, secret: string, appUrl?: string, mode?: 'auto'|'cookie'|'oauth'|'token', fetch?: typeof fetch,
+ * @param {{ cposBaseUrl: string, secret: string, appUrl?: string, env?: Record<string, string | undefined>, mode?: 'auto'|'cookie'|'oauth'|'token', fetch?: typeof fetch,
  *           sessionCookieName?: string, maxAgeSec?: number, loginPath?: string, appName?: string,
  *           oauth?: { clientId?: string, clientName?: string, callbackPath?: string, scope?: string | string[], revoke?: boolean } }} o
  */
 export function createLoginGate(o) {
   if (!o?.cposBaseUrl) throw new Error('cposBaseUrl がありません');
+  // 本番の構成では公開 URL を必須にする。無いと戻り先・cookie の判定を要求の Host / X-Forwarded-Proto から作るので、
+  // それを書き換えた要求でログインの戻り先を外へ向けられる (KIT-13)。手元 (NODE_ENV も K_SERVICE も無い) は今までどおり
+  const env = o.env ?? process.env;
+  if (!o.appUrl && (env.NODE_ENV === 'production' || env.K_SERVICE)) {
+    throw new Error('アプリの公開 URL が設定されていないため、ログインを始められません。デプロイの環境変数に、このアプリの公開 URL (https://…) を設定してから起動し直してください。kit の雛形では <アプリ>_APP_URL (例 TRANSPORT_APP_URL。.env.example の APP_URL の行) です。自分で createLoginGate を呼ぶなら appUrl に渡してください。');
+  }
   key(o.secret);   // 秘密の長さをここで確かめる (起動時に落ちる方がよい)
   const f = o.fetch ?? fetch;
   const sessionName = o.sessionCookieName ?? 'app_session';
@@ -354,7 +360,7 @@ export function createLoginGate(o) {
 
   const modeFor = (url) => (o.mode && o.mode !== 'auto') ? o.mode : (sameCookieDomain(o.appUrl ?? url, cposBaseUrl) ? 'cookie' : 'oauth');
   const originOf = (url) => (o.appUrl ? new URL(o.appUrl).origin : new URL(url).origin);
-  const isLocal = (url) => /^http:\/\/(127\.0\.0\.1|localhost)\b/.test(String(url));
+  const isLocal = (url) => isLoopbackHttp(url);
   const sessionOf = (cookie) => { const raw = pickCookie(cookie, sessionName); return unsealSession(raw ? raw.slice(sessionName.length + 1) : null, o.secret); };
 
   async function ensureClient(url) {
@@ -464,12 +470,35 @@ ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
   };
 }
 
-/** 要求の絶対 URL。appUrl があればその origin、無ければ Host と x-forwarded-proto から。 */
+/** http://127.0.0.1 / http://localhost か。URL を解析してホストで比べる (http://localhost.evil/ や利用者情報付きを手元と見なさない) */
+function isLoopbackHttp(u) {
+  let url;
+  try { url = new URL(String(u ?? '')); } catch { return false; }
+  return url.protocol === 'http:' && !url.username && !url.password && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
+}
+
+/** Host ヘッダ (「名前か IP[:ポート]」の形のものだけ)。URL の区切り (/ ? # @ など) の入った Host は使わず 127.0.0.1 に倒す */
+function hostOf(req) {
+  const host = String(req.headers?.host ?? '');
+  return /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(:\d{1,5})?$/i.test(host) && URL.canParse(`http://${host}/`) ? host : '127.0.0.1';
+}
+
+/** 要求の道と問い合わせ (生のまま)。「/」で始まらないもの (絶対 URL や *) は「/」に倒す */
+function pathAndQueryOf(req) {
+  const raw = String(req.originalUrl ?? req.url ?? '/');
+  return raw.startsWith('/') ? raw : '/';
+}
+
+/** 要求の道 (? と # の前)。公開かどうか・API かどうかはこれだけで決める (Express・Fastify が経路を選ぶのと同じ生の道。Host などは混ぜない) */
+const rawPathOf = (rawUrl) => String(rawUrl ?? '').split(/[?#]/, 1)[0];
+
+/** 要求の絶対 URL (戻り先と cookie の判定用)。appUrl があればその origin、無ければ Host と x-forwarded-proto (http か https だけ) から。 */
 export function requestUrl(req, appUrl) {
-  const path = req.originalUrl ?? req.url ?? '/';
+  const path = pathAndQueryOf(req);
   if (appUrl) return `${new URL(appUrl).origin}${path}`;
-  const host = req.headers?.host ?? '127.0.0.1';
-  const proto = req.headers?.['x-forwarded-proto'] ?? (/^(127\.0\.0\.1|localhost)(:|$)/.test(host) ? 'http' : 'https');
+  const host = hostOf(req);
+  const forwarded = String(req.headers?.['x-forwarded-proto'] ?? '').split(',', 1)[0].trim().toLowerCase();   // 中継が 2 段なら「https, http」。外側の 1 つ目
+  const proto = forwarded === 'http' || forwarded === 'https' ? forwarded : (/^(127\.0\.0\.1|localhost)(:|$)/.test(host) ? 'http' : 'https');
   return `${proto}://${host}${path}`;
 }
 
@@ -515,7 +544,10 @@ export function fastifyLoginGate(app, o) {
   });
   app.get(o.logoutPath ?? '/logout', async (req, reply) => reply.header('set-cookie', gate.logout().setCookie).redirect(o.afterLogout ?? '/', 302));
   app.addHook('onRequest', async (req, reply) => {
-    const path = new URL(req.url, 'http://x').pathname;
+    if (isAmbiguousPath(req.url)) return reply.code(400).send(AMBIGUOUS_PATH_BODY);
+    // 道は整えずに生のまま比べる (Fastify が経路を選ぶのと同じ道)。new URL(req.url, base) は「//foo/api/health」を
+    // ホスト foo の「/api/health」と読み、公開の道に見せてしまう。
+    const path = rawPathOf(req.url);
     if (publicPaths.has(path)) return;
     const r = await gate.resolve({ url: requestUrl(req, o.appUrl), cookie: req.headers.cookie });
     if (r.setCookie) reply.header('set-cookie', r.setCookie);
@@ -529,6 +561,18 @@ export function fastifyLoginGate(app, o) {
 }
 
 /**
+ * 関門と経路の解釈がずれる道か。関門は URL を整えた後の道 (`..` を畳み、`\` を `/` に読む) で公開の道と比べるが、
+ * Express と Fastify は整える前の道で経路を選ぶ。`/api/data/%2e%2e/health` は関門には `/api/health` (公開) に見え、
+ * 経路では `/api/data` に届いてしまう。こうした道は通さない (400)。
+ */
+function isAmbiguousPath(rawUrl) {
+  const p = rawPathOf(rawUrl);
+  if (p.includes('\\')) return true;
+  return p.split('/').some((s) => { const d = s.replace(/%2e/gi, '.'); return d === '.' || d === '..'; });
+}
+const AMBIGUOUS_PATH_BODY = { ok: false, error: 'bad_path', message: 'URL の形を確かめてください (「.」「..」の区切りや「\\」は使えません)' };
+
+/**
  * Express 用 middleware。使い方は fastifyLoginGate と同じ (app.use(expressLoginGate({...})))。
  */
 export function expressLoginGate(o) {
@@ -538,8 +582,10 @@ export function expressLoginGate(o) {
   const logoutPath = o.logoutPath ?? '/logout';
   const mw = async (req, res, next) => {
     try {
+      if (isAmbiguousPath(req.originalUrl ?? req.url)) return res.status(400).json(AMBIGUOUS_PATH_BODY);
       const url = requestUrl(req, o.appUrl);
-      const path = new URL(url).pathname;
+      // 組み立てた URL から道を取り直さない。Host (`x/api/health?`) や X-Forwarded-Proto で道を公開の道に見せられる
+      const path = rawPathOf(req.originalUrl ?? req.url);
       if (path === gate.callbackPath) {
         const r = await gate.callback({ url, cookie: req.headers.cookie });
         if (!r.ok) return res.status(r.status ?? 400).type('text/plain').send(r.error);

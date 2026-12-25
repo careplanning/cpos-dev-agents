@@ -5,6 +5,57 @@ v1 の間は API の削除をしない (deprecated の印だけ)。
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
+### Added
+- `@cpos/kit/express` でアプリを起動し、ログイン、定時処理の認証、版の確認、日本語のエラー応答をまとめて使えるようになりました。CPOS が返した誤りの文は画面に出さず、CPOS の 401・403 は 502 で返します (アプリが自分で投げる 4xx の日本語の文は、そのまま返ります)。
+- client の操作が 2 つ増えた (CPOS staging 60fc4f7a の公式 OpenAPI から生成): 福祉用具の月の実績の下書きに特別地域・中山間の加算の行を足す `app.careServiceActuals.postV1ByIdWelfareAreaAddons` (scope `care-service-actuals:write`)、利用者の割当事業所 ID の一覧 `session.masterUsers.getFacilityIds`。care-documents の一覧の応答に `limitReached` が増えた。消えた操作はない。
+- client の操作が 9 つ増えた: 運営の記録 (`app.operationalRecords.*`。scope `operational-records:read` / `operational-records:write`)、福祉用具の引き継ぎ先一覧と価格の終了 (`app.welfareEquipment.getV2HandoffsDestinations` / `postV2PricesByPriceIdEnd`)、出欠の重複確認と解決 (`session.facilities.*AttendanceDuplicates*`)。`app.welfareEquipment.getV2Handoffs` のパラメータが変わった。消えた操作はない。
+- client の操作が 136 増えた (CPOS の公式 OpenAPI から生成。請求マスタ・利用計画・実績の月次作成・スケジュール取込など)。消えた操作はない。32 の操作でパラメータやスコープが変わった (詳しくは `kit/api.d.ts`)。
+- manifest の `resources[].writeRoles` (`'app-token'` / `'admin'` の配列) を検査する。空配列や知らない値は `validate` が止める。書かなければ今までどおり職員も書ける。
+- `MasterUser` に住所・電話・保険者番号・認定期間・介護度履歴・主治医・担当ケアマネ・組織など17の任意項目を追加。履歴1件の型 `CareLevelPeriod` も公開。
+
+### Changed
+- `session.masterUsers.post`・`putByInsuredNumber` は body が必須になった (以前は省けた。給付制限の期間 `benefitRestrictionHistory` などの宣言が付いた)。`POST /api/master-users` は 201 を返し、409 の応答が宣言された (CPOS staging 60fc4f7a)。
+- KIT 模擬サーバの AppData を本物と同じ厳しさにした (KIT-13)。現場向け: 事業所を限ったトークン・職員は、別の事業所の記録を書き換え・削除できず (404)、別の事業所に作れない (403)。職員が他の事業所の記録を読めるのは利用者の付いた記録だけ (本物の既定)。削除には `app-data:<appId>:delete` が要り、Cookie では admin・manager だけが消せる。PUT に `expectedUpdatedAt` を付けると、先に他の端末で更新されていれば 409 `stale_record`。読み書きの形と、組織全体のトークンの動きは変わっていない。
+- KIT 模擬サーバの `/api/auth/me` の `facilityScope.mode` を本物と同じ `'list'` にした (以前は `'limited'`)。
+- KIT 模擬サーバの AppData で、manager (全社の管理職) の Cookie は所属の外の事業所にも作り・変え・消せるようにした (本物と同じ。以前は読むだけ)。職員の Cookie が事業所のヘッダで所属の外を指したときも、読みは 403 ではなく本物と同じ 200 (利用者の付いた記録だけ) になった (KIT-15)。
+- KIT 模擬サーバの AppData を本物と同じ動きにした (KIT-16)。1 件の GET は要求の事業所 (`X-Cpos-Facility-Id`・`?facilityId=`) を見ず、鍵の範囲の中の記録なら別の事業所を指していても 200 で返す (以前は 404)。事業所を限ったトークンは、AppData ではヘッダが無くても 400 `facility-id-required` にならず、一覧は許可された事業所の分を返し、作成は本文の `facilityId` で決まる (AppData 以外の口は今までどおり 400)。`cpos.manifest.json` の `resources[].writeRoles` に宣言のある resource への作成・変更・削除は、宣言に入らない人を本物と同じ 403 `app_data_write_restricted` で断る (以前は検査だけで効いていなかった)。所属の事業所の無い人の個人アクセストークンは AppData で 403 になる。
+- 雛形の `startGuard` と `connectionMode` が URL を解析してホストで比べるようになった (`http://127.0.0.1:x@evil/` を手元と見なさない)。
+- `createLoginGate` は、本番の構成 (`NODE_ENV=production` か Cloud Run) で `appUrl` が無いと起動時に止まる (雛形では環境変数 `<アプリ>_APP_URL`)。手元は今までどおり。
+- ログインの関門 (`fastifyLoginGate`・`expressLoginGate`) が、道に `.`・`..` の区切り (`%2e` も) や `\` を含む要求を 400 `bad_path` で断るようになった。関門は整えた後の道で公開かを決め、Express・Fastify は整える前の道で経路を選ぶので、`/api/data/%2e%2e/health` が関門には公開の `/api/health` に見え、ログインなしに `/api/data` の経路へ届いていた。あわせて `fastifyLoginGate` は公開かどうかを生の道で比べるようにした (`//foo/api/health` をホスト foo の `/api/health` と読み、`/*` の経路にログインなしで届いていた)。
+- ログインの関門は、公開の道か API かを要求の道だけで決めるようになった (KIT-17)。`expressLoginGate` は `appUrl` が無いとき、要求のヘッダから組み立てた URL で決めていたので、ログインの確かめが効かないことがあった。`requestUrl`・`requireLogin` は、名前か IP とポートの形でない `Host` を `127.0.0.1` に、`http`・`https` でない `X-Forwarded-Proto` を既定に倒す。`fastifyLoginGate` は公開の判断は前から要求の道だけで、ログイン後の戻り先だけに同じ弱さがあった (あわせて直した)。
+- 雛形 (node・fastify) の `/api/notes/:id` (GET・PUT・DELETE) は、画面が指している事業所のメモだけを通すようにした。別の事業所のメモと事業所の無いメモは、無い ID と同じ 404 になる (KIT-18)。
+- `validate` が、`users:admin`・`organizations:provision`・`e2e-harness:write` を `apiTokenScopes` に書くと止めるようになった (`apps:admin` と同じ。App Token には付けられない)。模擬サーバの OAuth も `e2e-harness:write` を断る。
+- `@cpos/kit/express` の `onReady` に渡る `baseUrl` を、実際に待ち受けているアドレスから作るようにした (以前はいつも `localhost`)。`host` に端末の LAN のアドレスを指定しても、起動の確かめがつながる。`host` を指定しないときは今までと同じ `http://localhost:<port>`。
+- `@cpos/kit/express` を TypeScript で使うときは `npm install -D @types/express` が要ることを、型の先頭に書いた (kit は依存を持たないので、自動では入らない)。
+
+### 既存アプリで手が要る
+- `session.masterUsers.post`・`putByInsuredNumber` を body なしで呼んでいたアプリは、kit を上げると client が「body がありません」で止まる。利用者の項目を body に入れて呼ぶ。
+- 打刻 (check-in・手入力の実績) の作成は、読めない事業所や無効な事業所に対して 404 / 503 になる。App Token で打刻を作るアプリは確認する。
+- 本番・STG にアプリの公開 URL (雛形では `<アプリ>_APP_URL`) を設定していないアプリは、kit を上げると起動しなくなる。デプロイの環境変数に足す。
+- 模擬サーバでの試験が、事業所の外の記録の書き換え・削除や、`write` だけでの削除に頼っていたら落ちる。落ちるのは本物でも通らない形なので、試験ではなくアプリを直す。直し方: 記録に事業所 ID を付ける (`facilityId` かヘッダ `X-Cpos-Facility-Id`)、PUT の `expectedUpdatedAt` には読み直した今の `updatedAt` を入れる、削除するアプリは `cpos.manifest.json` の `apiTokenScopes` に `app-data:<appId>:delete` を足して再登録し、トークンを発行し直す。
+- KIT-15 で模擬サーバが本物と同じだけ緩くなった所がある。manager (全社の管理職) の Cookie で所属の外の事業所に作る・変える・消すのは 403・404 ではなく 201・200・204 に、職員の Cookie で事業所のヘッダに所属の外を入れて読むのは 403 ではなく 200 (利用者の付いた記録だけ) になる。この 403 を期待していた試験は、本物の答えに合わせて期待値を直す (アプリの権限の判定が、本物でこの操作を通すことを前提にしているかも確かめる)。
+- 1 件取得が別の事業所の記録を 404 で隠すことに頼っていたアプリは直す (KIT-16。本物は前から 200 で返す。隠していたのは模擬サーバだけ)。返った記録の `facilityId` を今の事業所と照らし、違えば「見つかりません」にする。1 件の PUT・DELETE も要求の事業所では断られないので、変える・消す前に読んで照らす。
+- すでに雛形 (node・fastify) から作ったアプリは、同じ所を直してください (KIT-18。kit を上げても `server.mjs` は自動では変わらない)。対象は `server.mjs` の `/api/notes/:id` の GET・PUT・DELETE と、それを手本に足した 1 件の口。`resolveFacility` で決めた事業所と、読んだ記録の `facilityId` が同じときだけ通し、違うとき・無いときは同じ 404 にする。PUT・DELETE は `notes.update`・`notes.remove` の前に通す。新しい雛形の次の関数をそのまま写せる:
+  ```js
+  async function noteInFacility(id, facility) {
+    const rec = await notes.get(RESOURCE, id, { facilityId: facility.id }).catch((e) => { if (e.status === 404) return null; throw e; });
+    if (!rec || rec.facilityId !== facility.id) {
+      throw Object.assign(new CposClientError('このメモは見つかりません。取り消されたか、別の事業所のメモの可能性があります', '選んでいる事業所を確かめて、メモの一覧から選び直してください'), { status: 404, error: 'not_found' });
+    }
+    return rec;
+  }
+  ```
+- `resources[].writeRoles` を宣言しているアプリは、模擬サーバでも職員の Cookie・トークンでの書き込みが 403 になる (KIT-16)。本物でも通らない操作なので、宣言の中身で直し方を分ける。
+  - `app-token` が入っている: アプリのサーバで権限を確かめてから App Token で書く形に直す。
+  - `admin` だけ: App Token でも書けない。管理者本人の Cookie で書く形に直すか、だれが書いてよい記録かを決め直して宣言を見直す。
+- 雛形 (node・fastify) から作ったアプリの `server.mjs` には古い `startGuard` (正規表現で `127.0.0.1`・`localhost` を前方一致) が残る。kit を上げても自動では変わらないので、`startGuard` の中の `const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(cfg.cposBaseUrl);` を `const local = connectionMode({ baseUrl: cfg.cposBaseUrl, argv: [] }) === 'mock';` に置き換え、`@cpos/kit/client` の import に `connectionMode` を足す (node の雛形は起動時の表示の行も同じ)。
+- 雛形の `fastifyLoginGate`・`expressLoginGate` を使うアプリは、kit を更新すると上の関門の直しが入る (コードの書き換えは要らない)。 `expressLoginGate` を `appUrl` なしで動かしているサーバがあれば、先に更新する (KIT-17)。
+- 方式 B (別ドメインの接続) で `allowedFacilityIds: []` を「全事業所」と読んでいたアプリは、読み方を `facilityScope` に直す。CPOS は admin と全社 manager 以外には所属の事業所だけを返し、所属が無い職員の接続は 403 になる。
+- 読み取り専用の代理表示中は、アプリの接続 (`connect`) が 403 `impersonation_read_only` になる。
+- アプリ呼び出しの callback 署名に本文を含める新しい形 (v2) が加わった (v1 は当面受ける)。受ける側のアプリは v2 への対応を検討する。
+
 ## [0.17.0] - 2026-12-09
 
 ### Added

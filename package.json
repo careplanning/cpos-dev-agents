@@ -1,6 +1,6 @@
 {
   "name": "@cpos/kit",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "CPOS の上でアプリを作る人に配る共通開発基盤。このリポジトリそのものが npm パッケージ (git 参照で入れる)",
   "type": "module",
@@ -46,7 +46,11 @@
     "./ui": {
       "default": "./kit/ui/cpos-ui.css"
     },
-    "./ui/cpos-ui.js": "./kit/ui/cpos-ui.js"
+    "./ui/cpos-ui.js": "./kit/ui/cpos-ui.js",
+    "./express": {
+      "types": "./kit/express.d.ts",
+      "default": "./kit/express.js"
+    }
   },
   "files": [
     "kit",
@@ -62,5 +66,21 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/loogo-inc/cpos-kit.git"
+  },
+  "peerDependencies": {
+    "express": "^4.21.0 || ^5.0.0",
+    "@types/express": "^4.17.0 || ^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "@types/express": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "express": "^4.22.0",
+    "@types/express": "^4.17.0"
   }
 }

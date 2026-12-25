@@ -121,3 +121,36 @@ test('保存したものは 1 件で取れ、変更でき、取り消せる (一
   assert.ok(!after.some((n) => n.id === id), '取り消したものは一覧に残らない');
   written.splice(written.indexOf(id), 1);   // 消したので後片付け不要
 });
+
+test('別の事業所のメモは、ID を知っていても見られず、変えられず、取り消せない (404。無い ID と見分けが付かない)', async (t) => {
+  const store = cpos.appData(env.appDataAppId ?? '{{appId}}');
+  const made = [];
+  const send = async (method, id, facilityId, text) => {
+    const res = method === 'PUT'
+      ? await app.inject('PUT', `/api/notes/${id}`, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facilityId, text }) })
+      : await app.inject(method, q(`/api/notes/${id}`, facilityId));
+    const body = await res.text();
+    return { status: res.status, body };
+  };
+  try {
+    try {
+      made.push([await store.create('notes', { text: 'よその事業所' }, { facilityId: other.id }), main.id]);
+      made.push([await store.create('notes', { text: 'この事業所' }, { facilityId: main.id }), other.id]);   // PUT の本文の facilityId を変えても、別の事業所へは移せない
+      if (!env.external) made.push([await store.create('notes', { text: '事業所なし' }, { scope: 'organization' }), main.id]);
+    } catch (e) {
+      if (env.external && e.status === 403) return t.skip(`本物の CPOS が 403: ${e.message.slice(0, 120)}`);
+      throw e;
+    }
+    for (const [rec, facilityId] of made) {
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        const res = await send(method, rec.id, facilityId, '書き換え');
+        assert.equal(res.status, 404, `${method} ${rec.data.text}: ${res.body}`);
+        assert.deepEqual(res, await send(method, 'no-such-note', facilityId, '書き換え'), `${method} 無い ID と同じ応答`);
+      }
+      const kept = await store.get('notes', rec.id, { facilityId });
+      assert.deepEqual([kept.data, kept.facilityId, kept.updatedAt], [rec.data, rec.facilityId, rec.updatedAt], '記録は変わらない');
+    }
+  } finally {
+    for (const [rec] of made) await store.remove('notes', rec.id, { facilityId: main.id }).catch(() => {});
+  }
+});

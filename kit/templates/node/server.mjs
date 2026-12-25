@@ -19,7 +19,7 @@
 
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
-import { createCposClient, CposApiError, CposClientError, tokenResolver } from '@cpos/kit/client';
+import { createCposClient, CposApiError, CposClientError, tokenResolver, connectionMode } from '@cpos/kit/client';
 import { fetchFromHandler } from '@cpos/kit/fake';
 
 const APP_ID = '{{appId}}';
@@ -69,6 +69,15 @@ export function createApp({ cposBaseUrl, cposToken, defaultFacilityId, cposFetch
     return (await cpos.masterUsers.list({ facilityId })).some((u) => u.masterUserId === masterUserId);
   }
 
+  // 1 件の口はここで事業所を照らす (App Token は組織全体のメモを読めて、CPOS は 1 件の読み書きで事業所を見ないため)。違えば無い ID と同じ 404
+  async function noteInFacility(id, facility) {
+    const rec = await notes.get(RESOURCE, id, { facilityId: facility.id }).catch((e) => { if (e.status === 404) return null; throw e; });
+    if (!rec || rec.facilityId !== facility.id) {
+      throw Object.assign(new CposClientError('このメモは見つかりません。取り消されたか、別の事業所のメモの可能性があります', '選んでいる事業所を確かめて、メモの一覧から選び直してください'), { status: 404, error: 'not_found' });
+    }
+    return rec;
+  }
+
   async function readJson(req) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -116,8 +125,7 @@ export function createApp({ cposBaseUrl, cposToken, defaultFacilityId, cposFetch
       const one = url.pathname.match(/^\/api\/notes\/([^/]+)$/);
       if (one && req.method === 'GET') {
         const { facility } = await resolveFacility(url.searchParams.get('facilityId'));
-        const rec = await notes.get(RESOURCE, decodeURIComponent(one[1]), { facilityId: facility.id });
-        return send(200, rec);
+        return send(200, await noteInFacility(decodeURIComponent(one[1]), facility));
       }
       if (one && req.method === 'PUT') {
         const body = await readJson(req);
@@ -125,13 +133,14 @@ export function createApp({ cposBaseUrl, cposToken, defaultFacilityId, cposFetch
         if (typeof body.text !== 'string') return send(400, { ok: false, error: 'text が必要です' });
         const { facility } = await resolveFacility(body.facilityId ?? url.searchParams.get('facilityId'));
         // data は丸ごと置き換わる。消したくない項目は読んでから混ぜる
-        const cur = await notes.get(RESOURCE, decodeURIComponent(one[1]), { facilityId: facility.id });
-        const rec = await notes.update(RESOURCE, decodeURIComponent(one[1]), { ...cur.data, text: body.text.slice(0, 500) }, { facilityId: facility.id });
+        const cur = await noteInFacility(decodeURIComponent(one[1]), facility);
+        const rec = await notes.update(RESOURCE, cur.id, { ...cur.data, text: body.text.slice(0, 500) }, { facilityId: facility.id });
         return send(200, rec);
       }
       if (one && req.method === 'DELETE') {
         const { facility } = await resolveFacility(url.searchParams.get('facilityId'));
-        await notes.remove(RESOURCE, decodeURIComponent(one[1]), { facilityId: facility.id });
+        const cur = await noteInFacility(decodeURIComponent(one[1]), facility);
+        await notes.remove(RESOURCE, cur.id, { facilityId: facility.id });
         return send(204, null);
       }
 
@@ -252,7 +261,8 @@ export function configFromEnv(env = process.env) {
 
 /** 認証の無いこの見本を、KIT 模擬サーバ以外に向けて公開しないための関門。 */
 export function startGuard(cfg, env = process.env) {
-  const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(cfg.cposBaseUrl);
+  // URL を解析してホストで比べる (http://127.0.0.1:x@evil/ を手元と見なさない)
+  const local = connectionMode({ baseUrl: cfg.cposBaseUrl, argv: [] }) === 'mock';
   if (local || env.{{APP}}_ALLOW_UNAUTHENTICATED === '1') return null;
   return [
     `起動を止めました: ${cfg.cposBaseUrl} はKIT 模擬サーバではありません。`,
@@ -271,5 +281,5 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const app = createApp(cfg);
   const host = process.env.HOST ?? (process.env.{{APP}}_ALLOW_UNAUTHENTICATED === '1' ? '127.0.0.1' : '0.0.0.0');
   const port = await app.listen(cfg.port, host);
-  console.log(`{{name}}: http://127.0.0.1:${port}  (接続先: ${/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(cfg.cposBaseUrl) ? '模擬サーバ' : 'ステージング'} ${cfg.cposBaseUrl})`);
+  console.log(`{{name}}: http://127.0.0.1:${port}  (接続先: ${connectionMode({ baseUrl: cfg.cposBaseUrl, argv: [] }) === 'mock' ? '模擬サーバ' : 'ステージング'} ${cfg.cposBaseUrl})`);
 }

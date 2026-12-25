@@ -69,6 +69,7 @@ await notes.remove('notes', rec.id, { facilityId });
 ```
 
 - **必ず `{ facilityId }` を付ける。** わざと全事業所で共有するデータ (アプリの設定など) だけ `{ scope: 'organization' }` と明示する。どちらも無いと client が止める (付け忘れは別の事業所への漏えいになるため。CPOS 本体は許すが kit では止める)。
+- **1 件取得 (`get`) は、返った記録の `facilityId` をアプリで今の事業所と照らす。** CPOS は 1 件の取得・更新・削除で `{ facilityId }` を見ない (鍵の範囲の中なら別の事業所の記録も返り、変えられる)。違えば「見つかりません」にし、変える・消す前にも読んで照らす (雛形の `server.mjs` の `noteInFacility` が見本)。
 - `data` の中身は自由 (JSON)。形はアプリの `docs/specs/<機能>/design.md` に書き、**manifest の `resources[].schema` にも宣言できる** (使えるのは type / properties / required / items / enum / additionalProperties / description / format(date, date-time) だけ。他のキーワードは登録で落ちる)。本物は既定で「報告のみ」だが、CPOS が `APP_DATA_SCHEMA_ENFORCE=true` にすると 400。KIT 模擬サーバは常に 400 にするので、宣言のずれは手元で分かる。
 - 個人情報を `data` に入れるときは最小限に。利用者は `masterUserId` (本物の一意キー。`id` という項目は無い) で参照し、名前を複製しない。
 - **利用者のデータは `{ user: masterUserId }` を付けて保存する。** 行が「封筒」の `insuredNumber` で本人に紐づく (CPOS が本人の今の保存キーに揃え、`masterUserId` を付ける)。CPOS の利用者ごとの画面・利用者の統合・番号変更の追随は封筒しか見ない (`data` の中は見えない)。自分のアプリが引くキーとして `data.masterUserId` も入れておく。`user` を付けずに作った古い行は、封筒に本人がいないので `list({ user })` には出ない。

@@ -50,7 +50,7 @@ components:
     FacilityScope:
       type: object
       properties:
-        mode: { type: string, enum: [all, limited, unknown] }
+        mode: { type: string, enum: [all, list, unknown], description: "本物は all (組織全体) / list (allowedFacilityIds の事業所だけ。managerFacilityIds は配列) / unknown。コードから (CPOS staging 8f0de5a)" }
         allowedFacilityIds: { type: [array, "null"], items: { type: string } }
         managerFacilityIds: { type: [array, "null"], items: { type: string } }
     FacilityStaff:
@@ -444,6 +444,7 @@ paths:
       - { name: resource, in: path, required: true, schema: { type: string } }
     get:
       summary: アプリ専用データの一覧 (素の配列。paginated=true で {items, nextCursor})
+      description: "X-Cpos-Facility-Id (か ?facilityId=) が無ければ、事業所を限ったトークンにも 400 ではなく、許可された事業所の分を 200 で返す (ほかの口の facility-id-required は AppData には無い)。付ければその事業所の分だけ (事業所の無い記録は入らない)。事業所を限ったトークンで外の事業所を指すと 403。コードから (CPOS staging d06a14b52)"
       security: [{ cookie: [] }, { appToken: [] }]
       parameters:
         - name: X-Cpos-Facility-Id
@@ -461,6 +462,7 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/AppDataRecord' } }
     post:
       summary: 作成
+      description: "記録の事業所は body.facilityId、無ければ X-Cpos-Facility-Id。ヘッダは必須ではない。manifest の resources[].writeRoles に宣言のある resource は、宣言に入る人だけが作れる (下の 403)。コードから (CPOS staging d06a14b52)"
       security: [{ cookie: [] }, { appToken: [] }]
       requestBody:
         required: true
@@ -479,6 +481,9 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AppDataRecord' } } }
         '400':
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403':
+          description: 事業所を限ったトークン (allowedFacilityIds が空でない) で、作る記録の事業所 (body.facilityId か X-Cpos-Facility-Id) がその外か無い。本文に allowedFacilityIds が付く。職員の Cookie セッション (admin・manager 以外) も、割り当て事業所の外なら 403。admin 以外の Cookie が知らない事業所を名指しすると 404。コードから (CPOS staging 8f0de5a)。writeRoles の宣言 (app-token = App Token、admin = admin の Cookie と admin 本人の個人アクセストークン) に入らない人は code app_data_write_restricted。PUT・DELETE も同じで、本文と記録の有無を見る前に断る。読むのは絞らない。所属の事業所の無い本人のトークンは、読みも書きも reasonCode facility-membership-required。コードから (CPOS staging d06a14b52)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /api/app-data/{appId}/{resource}/{id}:
     parameters:
       - { name: appId, in: path, required: true, schema: { type: string } }
@@ -486,6 +491,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       summary: 1 件取得
+      description: X-Cpos-Facility-Id と ?facilityId= は見ない (1 件の GET・PUT・DELETE とも)。鍵の範囲と記録の事業所だけで決まり、別の事業所を指していても範囲の中の記録なら 200 で返るので、返った facilityId はアプリが今の事業所と照らす (コードから (CPOS staging d06a14b52))。事業所を限ったトークンは、その事業所の記録だけ読める (事業所の無い記録も 404)。admin 以外の Cookie セッションは、割り当て事業所の記録・事業所の無い記録に加えて、組織内の閲覧 (既定で ON) で他の事業所の利用者の付いた記録 (機密は除く) を読める。manager (全社の管理職) は admin と同じく読み書きとも全部。職員の Cookie は X-Cpos-Facility-Id で所属の外の事業所を指しても読みは 200 (利用者の付いた記録だけ)。PUT・DELETE はトークンは同じ境界、職員の Cookie は割り当て事業所と事業所の無い記録だけで、外は 404。PUT で事業所を移す先も同じ境界 (外は 403)。Cookie の削除は admin・manager だけ。コードから (CPOS staging 8f0de5a)
       security: [{ cookie: [] }, { appToken: [] }]
       responses:
         '200':
@@ -505,14 +511,35 @@ paths:
                 data: { type: object, additionalProperties: true, description: 省けば今の data のまま (封筒だけ付け直すとき。2026-09-27 実測) }
                 insuredNumber: { type: [string, "null"], description: 送らなければ封筒の利用者はそのまま。送れば付け直す (別の人にしたら masterUserId も付け直す)。null は紐づけを外す。2026-09-26 より前の CPOS は PUT では保存キーに揃えずそのまま入れる }
                 masterUserId: { type: string, description: insuredNumber を送らないときだけ見る。本人に着地したときだけ付け替える (2026-09-26 から) }
+                expectedUpdatedAt: { type: string, description: "楽観ロック。読んだときの updatedAt。保存されている値と違えば書かずに 409 stale_record。日時でなければ 400 invalid_expected_updated_at。保存はしない。コードから (CPOS staging 8f0de5a)" }
       responses:
         '200':
           content: { application/json: { schema: { $ref: '#/components/schemas/AppDataRecord' } } }
+        '404':
+          description: 無い記録、または事業所の境界の外の記録 (存在を漏らさない)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: "expectedUpdatedAt が古い (code stale_record)。current は今の記録。app-data:<appId>:read を持たない actor と、記録が消えていたときは null。コードから (CPOS staging 8f0de5a)"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, code, current]
+                properties:
+                  error: { type: string }
+                  code: { type: string, const: stale_record }
+                  current: { oneOf: [{ $ref: '#/components/schemas/AppDataRecord' }, { type: "null" }] }
     delete:
       summary: 削除
+      description: "app-data:<appId>:read を見て、記録が境界の内と分かってから app-data:<appId>:delete を求める (write では消せない)。境界の外は 404。コードから (CPOS staging 8f0de5a)"
       security: [{ cookie: [] }, { appToken: [] }]
       responses:
         '204': { description: 削除した }
+        '403':
+          description: スコープ app-data:<appId>:delete が無い (requiredScope が付く)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '404':
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/shifts/shift-types:
     get:

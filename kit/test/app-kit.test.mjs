@@ -129,7 +129,7 @@ test('app-kit: resolveLogin はフレームワークに依らない (返り値�
 });
 
 // ---- OAuth 2.1 (Google ログインをどこからでも一巡させる道) ----
-import { createLoginGate, expressLoginGate, sameCookieDomain, pkcePair, identityFromAccessToken, registerOAuthClient } from '../app-kit.js';
+import { createLoginGate, expressLoginGate, fastifyLoginGate, requestUrl, requireLogin, sameCookieDomain, pkcePair, identityFromAccessToken, registerOAuthClient } from '../app-kit.js';
 import { createHash } from 'node:crypto';
 
 test('app-kit: 同じ cookie ドメインかの判定 (ゲートウェイ方式が使えるか)', () => {
@@ -300,4 +300,159 @@ test('KIT 模擬サーバ: OAuth で管理操作のスコープを要求する�
     assert.equal(to.searchParams.get('code'), null);
   }
   assert.equal((await ask('facilities:read')).status, 200, 'ふつうのスコープは同意 (誰として入るか) の画面に進む');
+});
+
+test('本番の構成 (NODE_ENV=production か Cloud Run) では appUrl (APP_URL) が無いとログインの関門を作らない (KIT-13)', () => {
+  const base = { cposBaseUrl: 'https://cpos.example.co.jp', secret: SECRET };
+  for (const env of [{ NODE_ENV: 'production' }, { K_SERVICE: 'my-app' }]) {
+    assert.throws(() => createLoginGate({ ...base, env }), /APP_URL/, JSON.stringify(env));
+    assert.doesNotThrow(() => createLoginGate({ ...base, env, appUrl: 'https://app.example.co.jp' }));
+  }
+  assert.doesNotThrow(() => createLoginGate({ ...base, env: {} }), '手元では Host から作ってよい');
+});
+
+// 関門は整えた後の道で公開かを決め、Express / Fastify は整える前の道で経路を選ぶ。
+// `..` を含む道で公開の道に見せかけ、ログインなしに別の経路へ届かせない。
+const AMBIGUOUS = ['/api/data/../health', '/api/data/%2e%2e/health', '/api/data/%2E%2E/health', '/api/data/.%2e/health',
+  '/api/data/x/../../health', '/api/./health', '/api/data\\..\\health', '/foo/../cpos.manifest.json?x=1'];
+
+test('app-kit: Express の関門は「..」「.」「\\」を含む道を通さない (公開の道に見せかけた素通りを止める)', async () => {
+  const fake = createFakeCpos();
+  for (const mode of ['cookie', 'oauth', 'token']) {
+    const mw = expressLoginGate({ cposBaseUrl: fake.baseUrl, secret: SECRET, mode, fetch: fake.fetch, appUrl: 'http://127.0.0.1:3000' });
+    const run = (raw) => new Promise((resolve) => {
+      const res = { status(s) { res.s = s; return res; }, type() { return res; }, send(b) { resolve({ status: res.s ?? 200, body: b }); }, json(b) { resolve({ status: res.s ?? 200, body: b }); }, redirect(s, to) { resolve({ status: s, to }); }, setHeader() {} };
+      mw({ originalUrl: raw, url: raw, method: 'GET', headers: { host: '127.0.0.1:3000' } }, res, (e) => resolve({ next: true, error: e }));
+    });
+    for (const raw of AMBIGUOUS) {
+      const r = await run(raw);
+      assert.equal(r.next, undefined, `${mode} ${raw} は次へ渡さない`);
+      assert.equal(r.status, 400, `${mode} ${raw}`);
+      assert.equal(r.body.error, 'bad_path');
+    }
+    assert.equal((await run('/api/health')).next, true, '公開の道はそのまま通す');
+    assert.notEqual((await run('//foo/api/health')).next, true, `${mode} //foo/api/health は公開の道と読まない`);
+    assert.equal((await run('/api/health?a=../b')).next, true, '問い合わせ部分の .. は道ではない');
+    assert.equal((await run('/api/data/list')).status, 401, '保護された道は今までどおり 401');
+    assert.equal((await run('/files/a..b.txt')).status, 302, '名前の中の .. は区切りではないので今までどおり (画面は 302)');
+  }
+});
+
+test('app-kit: Fastify の関門も「..」「.」「\\」を含む道を通さない', async () => {
+  const fake = createFakeCpos();
+  const hooks = [];
+  const app = { addHook: (name, fn) => { if (name === 'onRequest') hooks.push(fn); }, register() {}, get() {}, hasRequestDecorator: () => true };
+  fastifyLoginGate(app, { cposBaseUrl: fake.baseUrl, secret: SECRET, mode: 'cookie', fetch: fake.fetch, appUrl: 'http://127.0.0.1:3000' });
+  assert.equal(hooks.length, 1);
+  const run = async (raw) => {
+    const out = {};
+    const reply = { code(s) { out.status = s; return reply; }, send(b) { out.body = b; return reply; }, header() { return reply; }, redirect(to, s) { out.status = s; out.to = to; return reply; } };
+    const req = { url: raw, headers: { host: '127.0.0.1:3000' } };
+    await hooks[0](req, reply);
+    return { ...out, session: req.session };
+  };
+  for (const raw of AMBIGUOUS) {
+    const r = await run(raw);
+    assert.equal(r.status, 400, raw);
+    assert.equal(r.body.error, 'bad_path');
+  }
+  assert.equal((await run('/api/health')).status, undefined, '公開の道はそのまま通す');
+  assert.equal((await run('/api/health?x=1')).status, undefined, '問い合わせ付きの公開の道も通す');
+  assert.equal((await run('/api/data/list')).status, 401, '保護された道は今までどおり 401');
+  // 「//」で始まる道を、別のホストの公開の道と読まない (Fastify は生の道 //foo/api/health で経路を選ぶ)
+  for (const raw of ['//foo/api/health', '//foo/cpos.manifest.json', '//api/health']) {
+    const r = await run(raw);
+    assert.notEqual(r.status, undefined, `${raw} は関門を通らない`);
+    assert.equal(r.session, undefined);
+  }
+});
+
+// ---- KIT-17: Host・X-Forwarded-Proto に URL の区切りを入れて、道を公開の道に見せる ----
+const HOST = '127.0.0.1:3000';
+const DISGUISED = ['/api/health', '/oauth/callback', '/logout', '/login'].flatMap((shown) => [
+  { host: `x${shown}?` }, { host: `x${shown}#` }, { host: `x${shown}?`, 'x-forwarded-proto': 'https' },
+  { host: HOST, 'x-forwarded-proto': `https://x${shown}?` }, { host: HOST, 'x-forwarded-proto': `https://x${shown}#` }
+]);
+
+test('app-kit: Express の関門は Host・X-Forwarded-Proto に関わらず、要求の道だけで公開かを決める (appUrl なし、KIT-17)', async () => {
+  const fake = createFakeCpos();
+  for (const mode of ['auto', 'cookie', 'oauth', 'token']) {
+    const mw = expressLoginGate({ cposBaseUrl: fake.baseUrl, secret: SECRET, mode, fetch: fake.fetch, env: {} });
+    const run = (raw, headers) => new Promise((resolve) => {
+      const out = {};
+      const res = { status(s) { res.s = s; return res; }, type() { return res; }, send(b) { resolve({ status: res.s ?? 200, body: b, ...out }); }, json(b) { resolve({ status: res.s ?? 200, body: b, ...out }); }, redirect(s, to) { resolve({ status: s, to, ...out }); }, setHeader(k, v) { out[k] = v; } };
+      mw({ originalUrl: raw, url: raw, method: 'GET', headers }, res, (e) => resolve({ next: true, error: e }));
+    });
+    for (const headers of DISGUISED) {
+      const label = `${mode} ${JSON.stringify(headers)}`;
+      const api = await run('/api/data', headers);
+      assert.equal(api.next, undefined, `${label} は次へ渡さない`);
+      assert.equal(api.status, 401, label);
+      assert.equal(api.body.error, 'login_required', label);
+      const page = await run('/staff', headers);
+      assert.equal(page.status, 302, label);
+      assert.ok(!/Max-Age=0/.test(String(page['Set-Cookie'] ?? '')), `${label} でログアウトの道に入らない`);
+      assert.equal((await run('/api/health', headers)).next, true, `${label} でも公開の道は公開のまま`);
+    }
+    // ふつうの要求は今までどおり
+    assert.equal((await run('/api/health?a=1', { host: HOST })).next, true);
+    assert.equal((await run('/api/data', { host: HOST })).status, 401);
+    assert.match(String((await run('/logout', { host: HOST }))['Set-Cookie']), /Max-Age=0/);
+    assert.equal((await run('/oauth/callback', { host: HOST })).status, 400, 'code の無い戻りは 400 (戻りの道には入る)');
+  }
+});
+
+test('app-kit: Fastify の関門も Host・X-Forwarded-Proto では道も戻り先も変わらない (appUrl なし、KIT-17)', async () => {
+  const fake = createFakeCpos();
+  const hooks = [];
+  const app = { addHook: (name, fn) => { if (name === 'onRequest') hooks.push(fn); }, register() {}, get() {}, hasRequestDecorator: () => true };
+  fastifyLoginGate(app, { cposBaseUrl: fake.baseUrl, secret: SECRET, mode: 'token', fetch: fake.fetch, env: {} });
+  const run = async (url, headers, originalUrl = url) => {
+    const out = {};
+    const reply = { code(s) { out.status = s; return reply; }, send(b) { out.body = b; return reply; }, header() { return reply; }, redirect(to, s) { out.status = s; out.to = to; return reply; } };
+    await hooks[0]({ url, originalUrl, headers }, reply);
+    return out;
+  };
+  for (const headers of DISGUISED) {
+    const label = JSON.stringify(headers);
+    const api = await run('/api/data?q=1', headers);
+    assert.equal(api.status, 401, label);
+    const to = new URL(api.body.loginUrl);
+    assert.equal(to.pathname, '/login', label);
+    assert.equal(to.searchParams.get('next'), '/api/data?q=1', `${label} でも元の道へ戻る`);
+    assert.equal(to.hostname, '127.0.0.1', label);
+    assert.equal((await run('/api/health', headers)).status, undefined, label);
+  }
+  // rewriteUrl で道を書き換えるアプリでは、Fastify が経路を選ぶ書き換え後の道 (req.url) で決める
+  assert.equal((await run('/api/data', { host: HOST }, '/api/health')).status, 401);
+});
+
+test('app-kit: requestUrl は形の合う Host と http / https だけを使う (KIT-17)', () => {
+  const url = (headers, path = '/a?b=1') => requestUrl({ url: path, headers });
+  // 今までどおり
+  assert.equal(url({ host: '127.0.0.1:3000' }), 'http://127.0.0.1:3000/a?b=1');
+  assert.equal(url({ host: 'localhost:3000' }), 'http://localhost:3000/a?b=1');
+  assert.equal(url({ host: 'app.example.co.jp' }), 'https://app.example.co.jp/a?b=1');
+  assert.equal(url({ host: 'app.example.co.jp:8443', 'x-forwarded-proto': 'http' }), 'http://app.example.co.jp:8443/a?b=1');
+  assert.equal(url({ host: '[::1]:3000', 'x-forwarded-proto': 'http' }), 'http://[::1]:3000/a?b=1');
+  assert.equal(url({}), 'http://127.0.0.1/a?b=1');
+  assert.equal(requestUrl({ originalUrl: '/x/a', url: '/a', headers: { host: 'evil/?' } }, 'https://app.example.co.jp/base'), 'https://app.example.co.jp/x/a');
+  // おかしいものは使わない
+  for (const host of ['x/api/health?', 'x/api/health#', 'u:p@evil.example', 'a b', 'x\\y', 'app.example.co.jp:99999', '[::1', 'x,y', '']) assert.equal(url({ host }), 'http://127.0.0.1/a?b=1', JSON.stringify(host));
+  for (const proto of ['https://x/api/health?', 'javascript', 'ftp', '']) assert.equal(url({ host: 'app.example.co.jp', 'x-forwarded-proto': proto }), 'https://app.example.co.jp/a?b=1', JSON.stringify(proto));
+  assert.equal(url({ host: 'app.example.co.jp', 'x-forwarded-proto': 'http, https' }), 'http://app.example.co.jp/a?b=1', '中継が 2 段なら 1 つ目');
+  // 道が「/」で始まらないもの (絶対 URL・*) は「/」
+  for (const path of ['http://evil.example/a', '*', '']) assert.equal(url({ host: 'app.example.co.jp' }, path), 'https://app.example.co.jp/', JSON.stringify(path));
+});
+
+test('app-kit: node:http 用の requireLogin も Host の区切りを戻り先に入れない (KIT-17)', async () => {
+  const fake = createFakeCpos();
+  const next = async (host) => {
+    const res = { writeHead(s, h) { res.status = s; res.location = h.Location; }, end() {}, setHeader() {} };
+    assert.equal(await requireLogin({ url: '/staff?x=1', headers: { host } }, res, { cposBaseUrl: fake.baseUrl, secret: SECRET, fetch: fake.fetch }), null);
+    assert.equal(res.status, 302);
+    return new URL(res.location).searchParams.get('next');
+  };
+  assert.equal(await next('127.0.0.1:3000'), 'http://127.0.0.1:3000/staff?x=1', '今までどおり');
+  assert.equal(await next('evil.example/x?'), 'http://127.0.0.1/staff?x=1');
 });

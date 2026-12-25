@@ -1,11 +1,11 @@
 // 生成物。kit の保守者が生成器 (gen-api) で spec/cpos-openapi.json から作る。手で編集しない。
-// 生成元: CPOS OpenAPI 0.1.0 / revision main@eda959dc9 / 2026-12-08 / 1659 operations
+// 生成元: CPOS OpenAPI 0.1.0 / revision staging@60fc4f7a / 2026-12-25 / 1806 operations
 
 export interface CposApi_app {
   alerts: {
     /** アラートの一覧
-     * GET /api/alerts / scope alerts:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: alertType, appId, createdAt, data, dueDate, facilityId, id, insuredNumber, message, organizationId, severity, status … / 模擬サーバ: 無し (501) */
-    get(args?: { facilityId?: string; status?: string; severity?: string; alertType?: string; appId?: string; insuredNumber?: string; since?: string; limit?: number; targetResource?: string; targetId?: string }): Promise<unknown>;
+     * GET /api/alerts / scope alerts:read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    get(args?: { facilityId?: string; status?: string; severity?: string; alertType?: string; appId?: string; insuredNumber?: string; since?: string; limit?: number; paginated?: boolean; cursor?: string; targetResource?: string; targetId?: string }): Promise<unknown>;
     /** 新規作成 (重複防止: 同じ
      * POST /api/alerts / scope alerts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -18,7 +18,7 @@ export interface CposApi_app {
     /** 棄却 (誤報など)
      * POST /api/alerts/{id}/dismiss / scope alerts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByIdDismiss(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 解決済みへ (resolvedNote 付与可)
+    /** 解決済みへ (メモは note か resolvedNote。両方あれば note)
      * POST /api/alerts/{id}/resolve / scope alerts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByIdResolve(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 検索条件 / id 指定の一括操作 (admin)
@@ -57,7 +57,7 @@ export interface CposApi_app {
   appData: {
     /** AppData の一覧 (アプリ固有レコードの検索)
      * GET /api/app-data/{appId}/{resource} / scope app-data:{appId}:read / 認証 both / 応答の形あり / 模擬サーバ: あり */
-    getByAppIdByResource(args: { appId: string; resource: string; facilityId?: string; insuredNumber?: string; status?: string; owner?: string; from?: string; to?: string; serviceMonth?: string; paginated?: boolean; cursor?: string; limit?: number }): Promise<unknown>;
+    getByAppIdByResource(args: { appId: string; resource: string; facilityId?: string; insuredNumber?: string; status?: string; owner?: string; from?: string; to?: string; serviceMonth?: string; paginated?: boolean; cursor?: string; limit?: number; fields?: string }): Promise<unknown>;
     /** AppData のレコードを作成
      * POST /api/app-data/{appId}/{resource} / scope app-data:{appId}:write / 認証 both / 応答の形あり / 模擬サーバ: あり (本文の形は spec/cpos-api.yaml。本物で実測) */
     postByAppIdByResource(args: { appId: string; resource: string; body: unknown; facilityId?: string }): Promise<unknown>;
@@ -133,10 +133,10 @@ export interface CposApi_app {
     getByAppIdAiByPromptKeyResolve(args: { appId: string; promptKey: string; facilityId?: string }): Promise<unknown>;
     /** 登録アプリのプロンプトで AI を実行
      * POST /api/apps/{appId}/ai/{promptKey}/run / scope apps:{appId}:ai:run / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postByAppIdAiByPromptKeyRun(args: { appId: string; promptKey: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    postByAppIdAiByPromptKeyRun(args: { appId: string; promptKey: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** ファイル (音声・PDF・画像) を渡して AI を実行
      * POST /api/apps/{appId}/ai/{promptKey}/run-document / scope apps:{appId}:ai:run / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postByAppIdAiByPromptKeyRunDocument(args: { appId: string; promptKey: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    postByAppIdAiByPromptKeyRunDocument(args: { appId: string; promptKey: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** 大きなファイルの分割アップロードを開始
      * POST /api/apps/{appId}/ai/document-uploads / scope apps:{appId}:ai:run / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByAppIdAiDocumentUploads(args: { appId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -235,6 +235,11 @@ export interface CposApi_app {
      * GET /api/auth/return / 認証 none / 実測 200 (2026-09-27) だが 0 件で項目名は未確認 (推測しない) / 模擬サーバ: 無し (501) */
     getReturn(args?: { facilityId?: string }): Promise<unknown>;
   };
+  billing: {
+    /** 施設基準カタログ (UI の選択肢用)。standard / exampleName / codeCount。
+     * GET /api/billing/v1/facility-standards / scope billing:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
+    getV1FacilityStandards(args?: { facilityId?: string }): Promise<unknown>;
+  };
   billingMasters: {
     /** … program=kaigo に固定
      * GET /api/billing-masters/area-rates / scope billing-masters:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
@@ -269,13 +274,49 @@ export interface CposApi_app {
     /** … program=kaigo に固定
      * GET /api/billing-masters/kaigo/area-rates / scope billing-masters:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
     getKaigoAreaRates(args?: { facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表
+     * GET /api/billing-masters/kaigo/insurer-service-codes / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getKaigoInsurerServiceCodes(args: { insurerNumber: string; serviceKind?: string; kind?: string; validOn?: string; q?: string; limit?: number; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表を CSV で書き出す
+     * GET /api/billing-masters/kaigo/insurer-service-codes/export.csv / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getKaigoInsurerServiceCodesExportCsv(args?: { insurerNumber?: string; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表 CSV を取込
+     * POST /api/billing-masters/kaigo/insurer-service-codes/import/apply / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postKaigoInsurerServiceCodesImportApply(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表 CSV 取込のプレビュー
+     * POST /api/billing-masters/kaigo/insurer-service-codes/import/preview / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postKaigoInsurerServiceCodesImportPreview(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表の行を消す
+     * POST /api/billing-masters/kaigo/insurer-service-codes/remove/apply / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postKaigoInsurerServiceCodesRemoveApply(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表の行を消す前の確かめ
+     * POST /api/billing-masters/kaigo/insurer-service-codes/remove/preview / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postKaigoInsurerServiceCodesRemovePreview(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 総合事業の保険者ごとの単位数表 CSV のひな形
+     * GET /api/billing-masters/kaigo/insurer-service-codes/template.csv / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getKaigoInsurerServiceCodesTemplateCsv(args?: { facilityId?: string }): Promise<unknown>;
+    /** 総合事業の単位数表がある保険者の一覧
+     * GET /api/billing-masters/kaigo/insurers / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getKaigoInsurers(args?: { facilityId?: string }): Promise<unknown>;
+    /** 公費の制度表 (法別番号ごとの公費の給付率・優先順位)
+     * GET /api/billing-masters/kaigo/public-expense-programs / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getKaigoPublicExpensePrograms(args?: { facilityId?: string }): Promise<unknown>;
     /** 介護保険のサービスコード表
      * GET /api/billing-masters/kaigo/service-codes / scope billing-masters:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items, version / 模擬サーバ: 無し (501) */
     getKaigoServiceCodes(args?: { facilityId?: string }): Promise<unknown>;
+    /** 保険外 (自費) サービスの品目の一覧 (事業所ごと。既定は使っている品目だけ)
+     * GET /api/billing-masters/self-pay-items / scope billing-masters:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getSelfPayItems(args?: { facilityId?: string; includeInactive?: boolean }): Promise<unknown>;
+    /** 保険外 (自費) の品目を 1 件直す (コード・事業所・移した印は直せない。開いたあとに直されていたら 409)
+     * PUT /api/billing-masters/self-pay-items/{id} / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putSelfPayItemsById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 保険外 (自費) の品目の一括の取込 (dryRun 既定 true = 下見。false のときだけ書く)
+     * POST /api/billing-masters/self-pay-items/import / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postSelfPayItemsImport(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 1 件作成
      * POST /api/billing-masters/service-codes / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postServiceCodes(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** DELETE /service-codes/:id
+    /** サービスコードを 1 件更新
      * PUT /api/billing-masters/service-codes/{id} / scope billing-masters:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putServiceCodesById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** サービスコードを 1 件削除
@@ -322,7 +363,7 @@ export interface CposApi_app {
   careBillingContexts: {
     /** 請求コンテキスト (利用者 × 月の請求条件) の一覧
      * GET /api/care-billing-contexts/v1 / scope care-claim-candidates:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getV1(args?: { facilityId?: string }): Promise<unknown>;
+    getV1(args?: { facilityId?: string; serviceMonth?: string; program?: string; insuredNumber?: string }): Promise<unknown>;
     /** 請求コンテキストを 1 件登録・更新
      * PUT /api/care-billing-contexts/v1/{id} / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putV1ById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -333,7 +374,7 @@ export interface CposApi_app {
   careBillingPlans: {
     /** 請求予定 (利用者ごとの算定予定コード) の一覧
      * GET /api/care-billing-plans/v1 / scope care-claim-candidates:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getV1(args?: { facilityId?: string }): Promise<unknown>;
+    getV1(args?: { facilityId?: string; insuredNumber?: string }): Promise<unknown>;
     /** 1 件
      * GET /api/care-billing-plans/v1/{id} / scope care-claim-candidates:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 0 (2026-09-27) パス変数を埋める値が取れない / 模擬サーバ: 無し (501) */
     getV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
@@ -343,11 +384,14 @@ export interface CposApi_app {
     /** 3 namespace からの取り込み (dry-run 既定)
      * POST /api/care-billing-plans/v1/import-app-data / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ImportAppData(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** AppData の billing-plans (record・hvc・vns) を CPOS が読んで CareBillingPlan へ移す (下見が既定)
+     * POST /api/care-billing-plans/v1/migrate-app-data / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MigrateAppData(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   careClaimCandidates: {
     /** 請求候補の一覧 (事業所・提供月で絞る)
      * GET /api/care-claim-candidates/v1 / scope care-claim-candidates:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getV1(args?: { facilityId?: string }): Promise<unknown>;
+    getV1(args?: { facilityId?: string; insuredNumber?: string; serviceMonth?: string; serviceDomain?: string; status?: string; sourceActualId?: string; limit?: number }): Promise<unknown>;
     /** 請求候補を 1 件取得
      * GET /api/care-claim-candidates/v1/{id} / scope care-claim-candidates:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 0 (2026-09-27) パス変数を埋める値が取れない / 模擬サーバ: 無し (501) */
     getV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
@@ -437,6 +481,9 @@ export interface CposApi_app {
     /** 添付ファイル (再アップロード) を解析して draft data にマージする。
      * POST /api/care-documents/v1/{id}/parse-attached-file / scope care-documents:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ByIdParseAttachedFile(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 訪問看護アプリから移した、AI の下書きの印のある訪問看護報告書に、訪問の記録の版 (確定するときの臨床の確かめの根拠) を人が付け直す (CPOS-G43c)
+     * POST /api/care-documents/v1/{id}/reattach-visit-basis / scope care-documents:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ByIdReattachVisitBasis(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** 確定 (正本化) の解除。下書きへ戻して編集できるようにする。 現場要望 2026-07-31:「確定の解除機能はすべてにおいて必要です」。 確定すると編集できなくなるが書き間違いは必ず出るので、戻せないと同じ文書を 作り直すしかなくなる。正本化で superseded にした兄弟も元の状態へ戻す。
      * POST /api/care-documents/v1/{id}/revert-canonical / scope care-documents:approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ByIdRevertCanonical(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -494,6 +541,9 @@ export interface CposApi_app {
     /** ファイル (PDF / 画像 / Excel) から業務文書の下書きを作る
      * POST /api/care-documents/v1/import-file / scope care-documents:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ImportFile(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す書類を、プレビュー → 実行の 2 段で受ける (CPOS-G32)
+     * POST /api/care-documents/v1/import-vendor-export / scope care-documents:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportVendorExport(args: { body: unknown; facilityId?: string }): Promise<unknown>;
     /** 事業所あての相談の受信一覧
      * GET /api/care-documents/v1/inbox / scope care-documents:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1Inbox(args?: { facilityId?: string }): Promise<unknown>;
@@ -662,6 +712,22 @@ export interface CposApi_app {
      * PUT /api/care-management/v2/targets/{id}/working / scope care-documents:write / 認証 both / facilityId 必須 / 応答の形あり / 模擬サーバ: 無し (501) */
     putV2TargetsByIdWorking(args: { id: string; facilityId: string; serviceDomain?: string; body: unknown }): Promise<unknown>;
   };
+  careManagementMonthFacts: {
+    /** 居宅の月の事実の一覧 (事業所 × 月。利用者ごとの person と事業所の office)
+     * GET /api/care-management-month-facts/v1 / scope care-management-month-facts:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1(args: { facilityId: string; serviceMonth: string }): Promise<unknown>;
+    /** 事業所 × 月の体制を置く (居宅介護支援費 (Ⅰ)(Ⅱ)・取扱件数・特定事業所加算・減算の届出など)
+     * PUT /api/care-management-month-facts/v1/office / scope care-management-month-facts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putV1Office(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者 × 月の算定の事実を置く (モニタリング・初回・入院の情報提供・退院退所の連携など)
+     * PUT /api/care-management-month-facts/v1/person / scope care-management-month-facts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putV1Person(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+  };
+  carePlanCsv: {
+    /** 利用者補足情報 (UPHOSOKU) の CSV を読み、取込候補の行を返す下見 (何も書かない。CPOS-G69)
+     * POST /api/care-plan-csv/hosoku-import/preview / scope facility-users:import-preview / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postHosokuImportPreview(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+  };
   careRecords: {
     /** 記録に関する質問を AI に投げる (記録本文を材料にする)
      * POST /api/care-records/v1/ask / scope help:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
@@ -675,6 +741,9 @@ export interface CposApi_app {
     /** 記録アプリの起動情報 (事業所・記録定義・機能の可否)
      * GET /api/care-records/v1/bootstrap / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1Bootstrap(args?: { facilityId?: string }): Promise<unknown>;
+    /** 休みを出席に書く (業務日誌の「休み」)
+     * POST /api/care-records/v1/day-service/absence / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1DayServiceAbsence(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 来所時バイタルを記録
      * POST /api/care-records/v1/day-service/arrival-vitals / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1DayServiceArrivalVitals(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -690,6 +759,9 @@ export interface CposApi_app {
     /** おやつの記録を対象者にまとめて保存
      * POST /api/care-records/v1/day-service/batch-snack / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1DayServiceBatchSnack(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す記録を、プレビュー → 実行の 2 段で受ける (CPOS-G32b)
+     * POST /api/care-records/v1/import-vendor-export / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportVendorExport(args: { body: unknown; facilityId?: string }): Promise<unknown>;
     /** 記録時刻のずれ (UTC 切り出し) を直す保守処理
      * POST /api/care-records/v1/maintenance/record-time-fix / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1MaintenanceRecordTimeFix(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -723,12 +795,15 @@ export interface CposApi_app {
     /** 記録の種類を既定に戻す
      * DELETE /api/care-records/v1/record-types / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteV1RecordTypes(args?: { facilityId?: string }): Promise<unknown>;
-    /** 記録の一覧 (利用者・種類・期間で絞る)
-     * GET /api/care-records/v1/records / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV1Records(args?: { includeVoided?: boolean; facilityId?: string }): Promise<unknown>;
+    /** 記録の一覧 (利用者・種類・期間で絞る。paginated=true / cursor で続きを読む)
+     * GET /api/care-records/v1/records / scope care-records:read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    getV1Records(args?: { includeVoided?: boolean; paginated?: boolean; cursor?: string; limit?: number; facilityId?: string }): Promise<unknown>;
     /** 記録を 1 件保存
      * POST /api/care-records/v1/records / scope care-records:write / 認証 none / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1Records(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 記録を 1 件だけ読む (権限・事業所の範囲・本人の確かめは一覧と同じ)
+     * GET /api/care-records/v1/records/{id} / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1RecordsById(args: { id: string; facilityId?: string; masterUserId?: string; insuredNumber?: string; includeVoided?: boolean }): Promise<unknown>;
     /** (フル編集)
      * PUT /api/care-records/v1/records/{id} / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putV1RecordsById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -863,6 +938,15 @@ export interface CposApi_app {
     /** 予定の例外を取消
      * POST /api/care-schedule-exceptions/{id}/void / scope care-schedule-exceptions:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByIdVoid(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 休み・入院を期間で入れる (人 × 期間 × 種類。最大 62 日)
+     * POST /api/care-schedule-exceptions/bulk / scope care-schedule-exceptions:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postBulk(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 休み・入院を期間で取り消す
+     * POST /api/care-schedule-exceptions/bulk/void / scope care-schedule-exceptions:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postBulkVoid(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 休み・入院を期間で入れた記録の一覧
+     * GET /api/care-schedule-exceptions/periods / scope care-schedule-exceptions:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getPeriods(args?: { facilityId?: string }): Promise<unknown>;
   };
   careSchedules: {
     /** ケアスケジュール (基本予定) の一覧
@@ -895,6 +979,18 @@ export interface CposApi_app {
     /** 担当者・時間の重なりを検査 (保存しない)
      * POST /api/care-schedules/check-conflicts / scope care-schedules:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postCheckConflicts(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す予定の一括取込を実行 (同じ入力は 2 回目に増えない)
+     * POST /api/care-schedules/import/tricare/v1/apply / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postImportTricareV1Apply(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す予定の一括取込の下見 (件数と理由だけ。書き込みなし)
+     * POST /api/care-schedules/import/tricare/v1/preview / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postImportTricareV1Preview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 取り込んだ予定を消す (取込が作ったままの予定だけ)
+     * POST /api/care-schedules/import/tricare/v1/remove/apply / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postImportTricareV1RemoveApply(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 取り込んだ予定を消す下見 (事業所ごと。数だけ。消さない)
+     * POST /api/care-schedules/import/tricare/v1/remove/preview / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postImportTricareV1RemovePreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** ケアスケジュールを期間に展開した発生日 (最大 90 日)
      * GET /api/care-schedules/occurrences / scope care-schedules:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 400 (2026-09-27) パラメータが要る: dateFrom / dateTo (YYYY-MM-DD) が必要です / 模擬サーバ: あり */
     getOccurrences(args: { facilityId: string; dateFrom: string; dateTo: string; insuredNumber?: string; staffId?: string; assignedStaffId?: string; serviceDomain?: string; includeSkipped?: boolean }): Promise<unknown>;
@@ -908,7 +1004,7 @@ export interface CposApi_app {
   careServiceActuals: {
     /** サービス実績の一覧 (事業所・月・利用者で絞る)
      * GET /api/care-service-actuals/v1 / scope care-service-actuals:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: あり */
-    getV1(args?: { facilityId?: string }): Promise<unknown>;
+    getV1(args?: { facilityId?: string; insuredNumber?: string; scheduleId?: string; serviceDomain?: string; serviceType?: string; insuranceProgram?: string; status?: string; dateFrom?: string; dateTo?: string; sourceAppId?: string; sourceResource?: string; sourceRecordId?: string; limit?: number }): Promise<unknown>;
     /** サービス実績を手入力で作成
      * POST /api/care-service-actuals/v1 / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -933,6 +1029,9 @@ export interface CposApi_app {
     /** サービス実績を無効にする
      * POST /api/care-service-actuals/v1/{id}/void / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ByIdVoid(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具の月の実績の下書きに、特別地域・中山間の加算の行を人が足す
+     * POST /api/care-service-actuals/v1/{id}/welfare-area-addons / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ByIdWelfareAreaAddons(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** 期間内のアプリ記録から実績を一括生成
      * POST /api/care-service-actuals/v1/bulk-from-app-data / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1BulkFromAppData(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -945,9 +1044,27 @@ export interface CposApi_app {
     /** 予定から空の実績を作る
      * POST /api/care-service-actuals/v1/from-schedule / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1FromSchedule(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す過去の実績 (介護) の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)
+     * POST /api/care-service-actuals/v1/import/tricare / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportTricare(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す保険外 (自費) の実績の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)
+     * POST /api/care-service-actuals/v1/import/tricare-self-pay / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportTricareSelfPay(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 出席からの通所の実績のやり直しと、古い経路 (記録の「通所」の札) の実績の片付け (下見 → 実行。admin・super_admin のセッションのみ)
+     * POST /api/care-service-actuals/v1/maintenance/attendance-actuals / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MaintenanceAttendanceActuals(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 確定済みの記録を実績に入れ直す (下見 → 実行。管理者のセッションのみ)
      * POST /api/care-service-actuals/v1/maintenance/project-care-records / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1MaintenanceProjectCareRecords(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 提供票の再交付を実績へ: 再交付でその日の計画のコードが変わった実績の下見と、名指しした候補の直し (admin・super_admin のセッションのみ)
+     * POST /api/care-service-actuals/v1/maintenance/recode-from-plan / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MaintenanceRecodeFromPlan(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 記録の変化に実績を追随させるのに失敗した残りをやり直す (下見 → 実行。admin・super_admin のセッションのみ)
+     * POST /api/care-service-actuals/v1/maintenance/retry-follow / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MaintenanceRetryFollow(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す医療保険の訪問看護の実績の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)
+     * POST /api/care-service-actuals/v1/medical-visit-nursing / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MedicalVisitNursing(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 月次の実績指標 (運営会議用。事業所・月で集計)
      * GET /api/care-service-actuals/v1/metrics / scope care-service-actuals:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: dateFrom, dateTo, facilityId, metrics, month, ok / 模擬サーバ: 無し (501) */
     getV1Metrics(args?: { facilityId?: string }): Promise<unknown>;
@@ -957,6 +1074,15 @@ export interface CposApi_app {
     /** 月の固定基準の一覧 (事業所 × 月。候補・採用・置き換え済みの全版。凍結した発生枠と単位を含む。氏名は返さない)
      * GET /api/care-service-actuals/v1/monthly-baselines / scope care-service-actuals:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1MonthlyBaselines(args: { facilityId: string; serviceMonth: string; serviceDomain?: string; insuredNumber?: string; state?: string }): Promise<unknown>;
+    /** 月の実績を書く (下見と同じ中身のときだけ。職員の操作)
+     * POST /api/care-service-actuals/v1/monthly-build/apply / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MonthlyBuildApply(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 月の実績を確定にする (職員が確かめた実績。職員の操作)
+     * POST /api/care-service-actuals/v1/monthly-build/confirm / scope care-service-actuals:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MonthlyBuildConfirm(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 月の実績の下見 (小規模多機能 73・75、居宅介護支援 43・介護予防支援 46、福祉用具貸与 17・67、訪問の同一建物減算、通所 15・78 の月単位の加算。何も書かない)
+     * POST /api/care-service-actuals/v1/monthly-build/preview / scope care-service-actuals:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1MonthlyBuildPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 月次締めの状況 (件数のみ。確定はしない)
      * GET /api/care-service-actuals/v1/monthly-close / scope care-service-actuals:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 400 (2026-09-27) パラメータが要る: serviceMonth (YYYY-MM) が必要です / 模擬サーバ: 無し (501) */
     getV1MonthlyClose(args?: { facilityId?: string }): Promise<unknown>;
@@ -977,6 +1103,41 @@ export interface CposApi_app {
     /** 名前・種類・やり方・必須・並び順を直す / 終了・再開 (削除の口は無い)
      * PATCH /api/care-tasks/v1/{id} / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchV1ById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
+  careUsagePlans: {
+    /** 居宅から見た提供票の一覧 (その事業所の系列 (事業所番号 + 役目) の全部の版。本体・サテライトのどちらが作った版も。交付した版には系列ごとの有効な日 validFrom・validTo)
+     * GET /api/care-usage-plans/v1 / scope care-usage-plans:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1(args: { facilityId: string; serviceMonth?: string; insuredNumber?: string }): Promise<unknown>;
+    /** 提供票の下書きを書く (居宅 × 利用者 × 月で 1 件。expectedDigest で二重書きを防ぐ)
+     * PUT /api/care-usage-plans/v1 / scope care-usage-plans:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putV1(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 提供票 1 件 (系列の居宅 (本体・サテライト) の所属は全部。提供する事業所の所属は交付した版の自分の行だけ。ほかは 404)
+     * GET /api/care-usage-plans/v1/{id} / scope care-usage-plans:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** 提供票を交付する (draft → issued。前の版を superseded に。提供する自社の事業所ごとに知らせ cpos.care-usage.issued)
+     * POST /api/care-usage-plans/v1/{id}/issue / scope care-usage-plans:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ByIdIssue(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 交付の取り下げ (理由必須。版は消さない。置き換えた前の版を issued に戻し、その知らせを出し直す)
+     * POST /api/care-usage-plans/v1/{id}/withdraw / scope care-usage-plans:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ByIdWithdraw(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 他社の居宅の連携 CSV を提供票として入れる (E2E-A25。下見と同じファイル + expectedPreviewHash。source.kind linkage-csv の交付した版)
+     * POST /api/care-usage-plans/v1/import-linkage-csv/apply / scope care-usage-plans:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportLinkageCsvApply(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 他社の居宅から受け取った連携 CSV (第6表・第7表・利用者補足情報) を提供票として下見する (E2E-A25。何も書かない)
+     * POST /api/care-usage-plans/v1/import-linkage-csv/preview / scope care-usage-plans:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportLinkageCsvPreview(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 計画のコードの引き方 (予定 → 提供票のその日 → 請求予定コード → 無し。アプリの既定値)
+     * GET /api/care-usage-plans/v1/planned-codes / scope care-usage-plans:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1PlannedCodes(args: { facilityId: string; insuredNumber: string; date: string; serviceDomain?: string; startTime?: string; endTime?: string; scheduleId?: string; serviceType?: string; insuranceProgram?: string }): Promise<unknown>;
+    /** 提供する事業所から見た提供票 (その月に有効な交付した版の、その事業所の行だけ。他の事業所の行は返さない)
+     * GET /api/care-usage-plans/v1/provider / scope care-usage-plans:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1Provider(args: { facilityId: string; serviceMonth: string }): Promise<unknown>;
+    /** 提供票 → 事業所の予定案と指紋 (E2E-A13。予定を作る・コードを入れる・予定を終える・日付で分ける・その日だけ追加・提供票に無い)
+     * GET /api/care-usage-plans/v1/schedule-proposals / scope care-usage-plans:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1ScheduleProposals(args: { facilityId: string; serviceMonth: string; insuredNumber?: string; masterUserId?: string }): Promise<unknown>;
+    /** 予定案の採用 (E2E-A13。下見が既定。dryRun: false で書く。予定の画面と同じ口を同じ権限で通す)
+     * POST /api/care-usage-plans/v1/schedule-proposals/apply / scope care-usage-plans:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ScheduleProposalsApply(args: { body: unknown; facilityId?: string }): Promise<unknown>;
   };
   chat: {
     /** Google Chat アプリのイベント受け口 (Google の署名付き JWT で検証)
@@ -1095,7 +1256,7 @@ export interface CposApi_app {
      * GET /api/facilities / scope facilities:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: address, areaGrade, businessNumber, careplanFiling, createdAt, facilityCategoryCode, fax, id, isActive, name, nameKana, organizationId … / 模擬サーバ: 無し (501) */
     get(args?: { activeOnly?: boolean; includeClosed?: boolean; facilityId?: string }): Promise<unknown>;
     /** 事業所を登録
-     * POST /api/facilities / scope facilities:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+     * POST /api/facilities / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 入浴予定の一覧
      * GET /api/facilities/{facilityId}/bath-schedule / scope facility-modules:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
@@ -1124,6 +1285,9 @@ export interface CposApi_app {
     /** 業務日誌を確定
      * POST /api/facilities/{facilityId}/business-diary/{date}/finalize / scope facility-modules:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByFacilityIdBusinessDiaryByDateFinalize(args: { facilityId: string; date: string; body?: unknown }): Promise<unknown>;
+    /** 業務日誌を期間で読む (from〜to、最大 62 日。日ごとに 1 日分の GET と同じ本文)
+     * GET /api/facilities/{facilityId}/business-diary/days / scope facility-modules:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByFacilityIdBusinessDiaryDays(args: { facilityId: string }): Promise<unknown>;
     /** 利用者と担当ケアマネの紐付け一覧
      * GET /api/facilities/{facilityId}/care-manager-links / scope facility-users:read / 認証 both / facilityId 必須 / 実測 200 (2026-09-27) 応答の項目: careManagerCount, includedAllProfessions, items, ok, summary / 模擬サーバ: 無し (501) */
     getByFacilityIdCareManagerLinks(args: { facilityId: string }): Promise<unknown>;
@@ -1211,6 +1375,15 @@ export interface CposApi_app {
     /** 職員を在籍に戻す
      * POST /api/facilities/{facilityId}/staff/{id}/reactivate / scope facility-staff:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByFacilityIdStaffByIdReactivate(args: { facilityId: string; id: string; body?: unknown }): Promise<unknown>;
+    /** 職員 1 人の送迎の属性 (運転できるか・車両の種類・車いすの送迎と介助・宅内介助)
+     * GET /api/facilities/{facilityId}/staff/{id}/transport-attributes / scope facility-staff:transport:read / 認証 both / facilityId 必須 / 応答の形あり / 模擬サーバ: 無し (501) */
+    getByFacilityIdStaffByIdTransportAttributes(args: { facilityId: string; id: string }): Promise<unknown>;
+    /** 職員 1 人の送迎の属性を書く (送った項目だけ。null で未設定に戻す)
+     * PUT /api/facilities/{facilityId}/staff/{id}/transport-attributes / scope facility-staff:transport:write / 認証 both / facilityId 必須 / 応答の形あり / 模擬サーバ: 無し (501) */
+    putByFacilityIdStaffByIdTransportAttributes(args: { facilityId: string; id: string; body: unknown }): Promise<unknown>;
+    /** 職員の一括取込 (トリケアから移す職員など)。プレビュー (dryRun。既定) → 実行 (dryRun: false) の 2 段
+     * POST /api/facilities/{facilityId}/staff/import / scope facility-staff:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postByFacilityIdStaffImport(args: { facilityId: string; body: unknown }): Promise<unknown>;
     /** 既存 AppData (例: vns/visit-records) の手入力担当者名から FacilityStaff 候補を抽出 + (任意で) AppData / CareServiceActual を正準化する。 訪問記録の本文・バイタル・status は変更しない。担当者メタのみ touch。
      * POST /api/facilities/{facilityId}/staff/migrate-from-app-data-records / scope facility-staff:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByFacilityIdStaffMigrateFromAppDataRecords(args: { facilityId: string; body?: unknown }): Promise<unknown>;
@@ -1238,6 +1411,12 @@ export interface CposApi_app {
     /** 利用者の追加項目を保存
      * PUT /api/facilities/{facilityId}/users/{insuredNumber}/extras / scope facility-users:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putByFacilityIdUsersByInsuredNumberExtras(args: { facilityId: string; insuredNumber: string; body?: unknown }): Promise<unknown>;
+    /** 通所・入浴・訪問の曜日を正本 (予定) から読む
+     * GET /api/facilities/{facilityId}/users/{insuredNumber}/service-days / scope facility-users:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByFacilityIdUsersByInsuredNumberServiceDays(args: { facilityId: string; insuredNumber: string; date?: string }): Promise<unknown>;
+    /** 事業所の利用者の人数だけ ({ count }。一覧と同じ数え方・同じ事業所の確認。閲覧の監査は残さない)
+     * GET /api/facilities/{facilityId}/users/count / scope facility-users:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByFacilityIdUsersCount(args: { facilityId: string }): Promise<unknown>;
     /** 事業所の利用者を CSV で出力
      * GET /api/facilities/{facilityId}/users/export.csv / scope facility-users:export / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getByFacilityIdUsersExportCsv(args: { facilityId: string }): Promise<unknown>;
@@ -1294,7 +1473,7 @@ export interface CposApi_app {
     deleteById(args: { id: string; facilityId?: string }): Promise<unknown>;
     /** 事業所の請求設定
      * GET /api/facilities/{id}/billing-settings / scope facilities:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: areaGrade, billingEnrollment, facilityId, facilityStandards, treatmentImprovementAddon / 模擬サーバ: 無し (501) */
-    getByIdBillingSettings(args: { id: string; facilityId?: string }): Promise<unknown>;
+    getByIdBillingSettings(args: { id: string; month?: string; facilityId?: string }): Promise<unknown>;
     /** 事業所の請求設定を保存
      * PUT /api/facilities/{id}/billing-settings / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putByIdBillingSettings(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -1331,6 +1510,20 @@ export interface CposApi_app {
     /** 事業所設定を JSON から取り込む (?dryRun=true で検証だけ)
      * POST /api/facilities/import.json / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postImportJson(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 呼び手が設定を直す・消すことのできる事業所 (事業所設定の画面が「編集」「削除」を出す行を決める)
+     * GET /api/facilities/write-scope / scope facilities:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getWriteScope(args?: { facilityId?: string }): Promise<unknown>;
+  };
+  facilityAddonRates: {
+    /** 事業所の処遇改善加算 (と同じ形の加算) の率の期間 (サテライト・サービス種類・適用期間つき)
+     * GET /api/facility-addon-rates/v1 / scope facilities:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1(args: { facilityId: string }): Promise<unknown>;
+    /** 率の期間を無効にする / 無効を外す
+     * PATCH /api/facility-addon-rates/v1/{id} / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    patchV1ById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 率の期間の一括取込 (トリケアから移す。下見が既定、dryRun: false で書く)
+     * POST /api/facility-addon-rates/v1/import/tricare / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1ImportTricare(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   facilityChanges: {
     /** 事業所の変更: Cloud Tasks の作業口。実行を 45 秒まで進め、残りがあれば次のタスクを積む
@@ -1344,6 +1537,22 @@ export interface CposApi_app {
     /** 事業所の月次売上を登録・更新
      * PUT /api/facility-financials/revenue/{facilityId}/{serviceMonth} / scope facilities:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putRevenueByFacilityIdByServiceMonth(args: { facilityId: string; serviceMonth: string; body?: unknown }): Promise<unknown>;
+  };
+  facilityLinkImport: {
+    /** 利用者と事業所の紐付け (利用登録) の一括取込を実行 (同じ行は 2 回目に増えない)
+     * POST /api/facility-link-import/v1/apply / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1Apply(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者と事業所の紐付け (利用登録) の一括取込の下見 (件数と理由だけ。書き込みなし)
+     * POST /api/facility-link-import/v1/preview / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1Preview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
+  facilitySettingsImport: {
+    /** 事業所の地域区分の取込 (トリケアの事業所マスタ 010。下見が既定、dryRun: false で書く)
+     * POST /api/facility-settings-import/v1/tricare-010 / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1Tricare010(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 処遇改善加算の率の期間の取込 (トリケアの事業所加算履歴 020。下見が既定、dryRun: false で書く)
+     * POST /api/facility-settings-import/v1/tricare-020 / scope facilities:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1Tricare020(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   feedback: {
     /** … 一覧 (admin / manager)
@@ -1459,6 +1668,9 @@ export interface CposApi_app {
     /** LIFE 評価を削除
      * DELETE /api/life/assessments/{id} / scope life:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteAssessmentsById(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** トリケアの LIFE 対応 CSV (ADL 維持等加算・科学的介護推進。様式 3.10 版) の評価の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)
+     * POST /api/life/assessments/import/tricare / scope life:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postAssessmentsImportTricare(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具の ADL (ふくせん 4 択) → Barthel コードの下書き
      * POST /api/life/barthel-draft / scope life:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postBarthelDraft(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -1551,6 +1763,12 @@ export interface CposApi_app {
     /** 事業所の LTC Web 接続設定を保存
      * PUT /api/ltc-web/settings/{facilityId} / scope ltc-web:settings:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putSettingsByFacilityId(args: { facilityId: string; body?: unknown }): Promise<unknown>;
+    /** 事業所のケアプランの送り先 (送信フォルダ（連携クライアントで送る）／CPOS から介護WEBサービスへ直接送る) を読む
+     * GET /api/ltc-web/settings/{facilityId}/careplan-send-channel / scope ltc-web:settings:read / 認証 both / facilityId 必須 / 応答の形あり / 模擬サーバ: 無し (501) */
+    getSettingsByFacilityIdCareplanSendChannel(args: { facilityId: string }): Promise<unknown>;
+    /** 事業所のケアプランの送り先 (送信フォルダ（連携クライアントで送る）／CPOS から介護WEBサービスへ直接送る) を切り替える
+     * PUT /api/ltc-web/settings/{facilityId}/careplan-send-channel / scope ltc-web:settings:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putSettingsByFacilityIdCareplanSendChannel(args: { facilityId: string; body: unknown }): Promise<unknown>;
     /** LTC Web 接続の状態
      * GET /api/ltc-web/settings/{facilityId}/health / scope ltc-web:settings:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getSettingsByFacilityIdHealth(args: { facilityId: string }): Promise<unknown>;
@@ -1558,10 +1776,42 @@ export interface CposApi_app {
      * POST /api/ltc-web/settings/{facilityId}/test-connection / scope ltc-web:settings:write / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postSettingsByFacilityIdTestConnection(args: { facilityId: string; body?: unknown }): Promise<unknown>;
   };
+  maintenance: {
+    /** STG の試験の方: 試験の方を作る (試験の印を全部持つ方だけ。欠ければ 400、番号が使われていれば 409。ステージングだけ)
+     * POST /api/maintenance/test-fixtures/persons / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTestFixturesPersons(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 試験の方とその所属を読む (?runId=。印の無い方は 409。ステージングだけ)
+     * GET /api/maintenance/test-fixtures/persons/{insuredNumber} / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getTestFixturesPersonsByInsuredNumber(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 試験の方を所属と一緒に消す (?runId=。記録・実績などが残っていれば 409。ステージングだけ)
+     * DELETE /api/maintenance/test-fixtures/persons/{insuredNumber} / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    deleteTestFixturesPersonsByInsuredNumber(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 試験の方に所属 (事業所) を付ける (備考に [E2E:<runId>]。トークンの範囲の事業所だけ。ステージングだけ)
+     * POST /api/maintenance/test-fixtures/persons/{insuredNumber}/facilities / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTestFixturesPersonsByInsuredNumberFacilities(args: { insuredNumber: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 試験の方の所属を外す (?runId=。その方の所属だけ。その事業所にその方の記録・出席などが残っていれば 409。ステージングだけ)
+     * DELETE /api/maintenance/test-fixtures/persons/{insuredNumber}/facilities/{assignmentId} / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    deleteTestFixturesPersonsByInsuredNumberFacilitiesByAssignmentId(args: { insuredNumber: string; assignmentId: string; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 片付け (既定は下見で件数だけ。apply:true で、その方の記録・出席・AppData・実績・請求候補・予定・例外日・文書を消す。印の無い方が混ざれば 409。ステージングだけ)
+     * POST /api/maintenance/test-fixtures/purge / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTestFixturesPurge(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: この個人トークンで口が使えるかと、扱える事業所の範囲 (書かない。ステージングだけ)
+     * GET /api/maintenance/test-fixtures/ready / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getTestFixturesReady(args?: { facilityId?: string }): Promise<unknown>;
+    /** STG の試験の方: 試験の方ごとの所属と、記録・出席・実績・請求候補などの件数 (書かない。ステージングだけ)
+     * POST /api/maintenance/test-fixtures/status / scope e2e-harness:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTestFixturesStatus(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
   masterUsers: {
     /** 利用者の住所から座標を付ける (geoSource='manual' は force なしでは 409)
      * POST /api/master-users/{insuredNumber}/geocode / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByInsuredNumberGeocode(args: { insuredNumber: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 区分支給限度基準額の期間履歴の一括取込 (dryRun の既定は下見。admin・全社の manager と本人の PAT だけ)
+     * POST /api/master-users/care-limit-units-history/import / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postCareLimitUnitsHistoryImport(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 公費の一括取込 (dryRun の既定は下見。その方の kouhi[] に期間つきで足す)
+     * POST /api/master-users/kouhi-import / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postKouhiImport(args: { body: unknown; facilityId?: string }): Promise<unknown>;
   };
   mcp: {
     /** MCP: サーバ発ストリームは非対応 (405)
@@ -1596,6 +1846,9 @@ export interface CposApi_app {
     /** **1 区切りだけ**進める。終わるまで繰り返し呼ぶ
      * POST /api/migration-jobs/v1/{id}/run / scope migration-jobs:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ByIdRun(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 事業所の無いケアプランを数える (件数と事業所ごとの内訳だけ。書き込みなし)
+     * GET /api/migration-jobs/v1/careplan-facility-backfill/dry-run / scope migration-jobs:write / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    getV1CareplanFacilityBackfillDryRun(args?: { facilityId?: string }): Promise<unknown>;
     /** 扱える移行の種類
      * GET /api/migration-jobs/v1/kinds / scope migration-jobs:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1Kinds(args?: { facilityId?: string }): Promise<unknown>;
@@ -1626,6 +1879,23 @@ export interface CposApi_app {
      * GET /api/openapi.json / 認証 both / 実測 200 (2026-09-27) 応答の項目: components, info, openapi, paths, servers, tags, x-cpos-route-count, x-cpos-undocumented / 模擬サーバ: 無し (501) */
     get(args?: { facilityId?: string }): Promise<unknown>;
   };
+  operationalRecords: {
+    /** 運営の記録の一覧 (facilityId / kind / status / from / to)。苦情は管理者・管理職にだけ含める
+     * GET /api/operational-records / scope operational-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    get(args?: { facilityId?: string }): Promise<unknown>;
+    /** 運営の記録を作る (新規は 201。同じ呼び手が 5 秒以内に同じ内容を再送すると 200 で同じ記録を返す)
+     * POST /api/operational-records / scope operational-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 運営の記録を 1 件
+     * GET /api/operational-records/{id} / scope operational-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getById(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** 運営の記録を直す (expectedUpdatedAt 必須。省略した場合や古い場合は 409)
+     * PUT /api/operational-records/{id} / scope operational-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putById(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 運営の記録を消す (soft delete)
+     * DELETE /api/operational-records/{id} / scope operational-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    deleteById(args: { id: string; facilityId?: string }): Promise<unknown>;
+  };
   pdf: {
     /** HTML から PDF を生成
      * POST /api/pdf/render / scope pdf:render:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
@@ -1647,6 +1917,15 @@ export interface CposApi_app {
     /** 給付管理の集計
      * GET /api/platform/benefits/summary / scope benefits:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getBenefitsSummary(args?: { facilityId?: string; serviceMonth?: string }): Promise<unknown>;
+    /** 請求の元データを凍結する
+     * POST /api/platform/billing-source-snapshots / scope care-service-actuals:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postBillingSourceSnapshots(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 凍結した請求の元データを読み直す
+     * GET /api/platform/billing-source-snapshots/{id} / scope care-service-actuals:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getBillingSourceSnapshotsById(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** 請求の元データを集める (下見。保存しない)
+     * POST /api/platform/billing-source-snapshots/preview / scope care-service-actuals:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postBillingSourceSnapshotsPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 請求の集計 (匿名化。件数・金額)
      * GET /api/platform/claims/summary / scope claims:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getClaimsSummary(args?: { facilityId?: string; serviceMonth?: string }): Promise<unknown>;
@@ -1681,7 +1960,7 @@ export interface CposApi_app {
      * GET /api/platform/facilities / scope facilities:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: address, areaGrade, businessNumber, createdAt, facilityCategoryCode, fax, id, isActive, name, nameKana, organizationId, phone … / 模擬サーバ: あり */
     getFacilities(args?: { includeClosed?: boolean; facilityId?: string }): Promise<unknown>;
     /** 事業所の利用者一覧 (アプリ向けの簡易形)
-     * GET /api/platform/facilities/{facilityId}/users / 認証 both / facilityId 必須 / 実測 200 (2026-09-27) 応答の項目: ok, users / 模擬サーバ: あり */
+     * GET /api/platform/facilities/{facilityId}/users / scope facility-users:read / 認証 both / facilityId 必須 / 実測 200 (2026-09-27) 応答の項目: ok, users / 模擬サーバ: あり */
     getFacilitiesByFacilityIdUsers(args: { facilityId: string }): Promise<unknown>;
     /** 事業所を 1 件
      * GET /api/platform/facilities/{id} / scope facilities:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: address, areaGrade, businessNumber, createdAt, facilityCategoryCode, fax, id, isActive, name, nameKana, organizationId, phone … / 模擬サーバ: 無し (501) */
@@ -1692,6 +1971,9 @@ export interface CposApi_app {
     /** 事業所の職員一覧 (担当者列の正)
      * GET /api/platform/facility-staff / scope facility-staff:read / 認証 both / facilityId 必須 / 実測 200 (2026-09-27) 応答の項目: items, staff / 模擬サーバ: あり */
     getFacilityStaff(args: { facilityId: string; activeOnly?: boolean }): Promise<unknown>;
+    /** 事業所の職員の送迎の属性の一覧 (運転できるか・車両の種類・車いすの送迎と介助・宅内介助)
+     * GET /api/platform/facility-staff/transport-attributes / scope facility-staff:transport:read / 認証 both / facilityId 必須 / 応答の形あり / 模擬サーバ: 無し (501) */
+    getFacilityStaffTransportAttributes(args: { facilityId: string; activeOnly?: boolean }): Promise<unknown>;
     /** 事業所別の利用者数 (匿名集計)
      * GET /api/platform/facility-users / scope facility-users:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: activeUserCount, careLevelDistribution, facilityId / 模擬サーバ: 無し (501) */
     getFacilityUsers(args?: { facilityId?: string }): Promise<unknown>;
@@ -1723,11 +2005,11 @@ export interface CposApi_app {
      * GET /api/platform/ltc-web/users/{insuredNumber}/eligibility-summary / scope ltc-web:eligibility:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getLtcWebUsersByInsuredNumberEligibilitySummary(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタの一覧
-     * GET /api/platform/master-users / scope master-users:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: address, birthDate, careLevel, careLevelHistory, careManagerName, careManagerOrg, certificationEndDate, certificationStartDate, createdAt, extras, furigana, furiganaKey … / 模擬サーバ: あり */
-    getMasterUsers(args?: { facilityId?: string; query?: string; activeOnly?: boolean; assignedDuring?: string; includeFacilities?: boolean; careManagerUserId?: string; careManagerStaffId?: string; careManagerName?: string; limit?: number }): Promise<unknown>;
-    /** 利用者マスタを 1 件
-     * GET /api/platform/master-users/{insuredNumber} / scope master-users:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: address, birthDate, careLevel, careLevelHistory, careManagerName, careManagerOrg, certificationEndDate, certificationStartDate, createdAt, extras, furigana, gender … / 模擬サーバ: あり */
-    getMasterUsersByInsuredNumber(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
+     * GET /api/platform/master-users / scope master-users:read / 認証 both / 応答の形あり / 模擬サーバ: あり */
+    getMasterUsers(args?: { facilityId?: string; query?: string; activeOnly?: boolean; assignedDuring?: string; includeFacilities?: boolean; withPending?: boolean; careManagerUserId?: string; careManagerStaffId?: string; careManagerName?: string; limit?: number }): Promise<unknown>;
+    /** 利用者マスタを 1 件 (統合でこの方に吸収された方の不変 ID の一覧 mergedMasterUserIds つき。無ければ空の配列。一覧が全部でないとき (読めなかった・別名の保存先がつながっていない・30 件で切った) は mergedMasterUserIdsIncomplete: true)
+     * GET /api/platform/master-users/{insuredNumber} / scope master-users:read / 認証 both / 応答の形あり / 模擬サーバ: あり */
+    getMasterUsersByInsuredNumber(args: { insuredNumber: string; withPending?: boolean; facilityId?: string }): Promise<unknown>;
     /** 見出し付き
      * GET /api/platform/master-users/{insuredNumber}/face-sheet / scope master-users:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: facilityIds, hasContent, insuredNumber, items, masterUserId, name, sheet, text / 模擬サーバ: 無し (501) */
     getMasterUsersByInsuredNumberFaceSheet(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
@@ -1826,6 +2108,44 @@ export interface CposApi_app {
     /** 経過記録に masterUserId を補完する
      * POST /api/progress-notes/backfill-master-user-id / scope progress-notes:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postBackfillMasterUserId(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移す経過記録 (支援経過) を、プレビュー → 実行の 2 段で受ける (CPOS-G32b)
+     * POST /api/progress-notes/import-vendor-export / scope progress-notes:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postImportVendorExport(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者ごとの、いちばん新しい支援経過の日付だけ (1 回 100 人まで)
+     * GET /api/progress-notes/latest-by-person / scope progress-notes:read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    getLatestByPerson(args?: { masterUserIds?: string; facilityId?: string }): Promise<unknown>;
+  };
+  provision: {
+    /** 居宅から見た給付管理 v2 の一覧 (その事業所の系列の全部の版。current=true で今の版だけ)
+     * GET /api/provision/v2/plans / scope provision:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2Plans(args: { creatorFacilityId: string; month?: string; insuredNumber?: string; current?: string; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 の下書きを作る (作った居宅 × 保険者 × 利用者 × 対象月で 1 つの系列。系列に版があれば 409)
+     * POST /api/provision/v2/plans / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2Plans(args: { body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 の 1 件 (系列の居宅だけ。ほかは 404)
+     * GET /api/provision/v2/plans/{id} / scope provision:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2PlansById(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 の下書きを書き直す (expectedDigest が要る。確定した版は 409 not-draft、取消の下書きは 409 cancel-draft、捨てた下書きは 409 discarded)
+     * PUT /api/provision/v2/plans/{id} / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putV2PlansById(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 を確定する (変えられない。今の版は superseded。作成区分を決める)
+     * POST /api/provision/v2/plans/{id}/confirm / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByIdConfirm(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 の下書きを捨てる (取消・直し・最初の版の下書き。理由必須。消さずに discarded で残す。E2E-B01c)
+     * POST /api/provision/v2/plans/{id}/discard / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByIdDiscard(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 に「国保連へ出した」の印を付ける (請求アプリ。E2E-B19)
+     * POST /api/provision/v2/plans/{id}/mark-submitted / scope provision:submit / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByIdMarkSubmitted(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 を直す (今の版から次の版の下書き。出す前は作成区分 1、出した後は 2、cancel: true は取消 3)
+     * POST /api/provision/v2/plans/{id}/revise / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByIdRevise(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 給付管理 v2 の出していない今の確定版を取り下げる (理由必須・職員は admin・manager だけ。置き換えていた前の版を今の版に戻す)
+     * POST /api/provision/v2/plans/{id}/withdraw / scope provision:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByIdWithdraw(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** サービス事業所から見た給付管理の行 (今の版の、その事業所番号の行だけ。ほかの事業所の行・下書きは返さない)
+     * GET /api/provision/v2/rows / scope provision:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2Rows(args: { providerNumber: string; month: string; facilityId?: string }): Promise<unknown>;
   };
   public: {
     /** public: 1 件取得 (feedback-attachments/:id/:fileId)
@@ -1845,6 +2165,9 @@ export interface CposApi_app {
     /** 記録アプリの起動情報 (事業所・記録定義・機能の可否)
      * GET /api/record-app/bootstrap / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getBootstrap(args?: { facilityId?: string }): Promise<unknown>;
+    /** 休みを出席に書く (業務日誌の「休み」)
+     * POST /api/record-app/day-service/absence / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postDayServiceAbsence(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 来所時バイタルを記録
      * POST /api/record-app/day-service/arrival-vitals / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postDayServiceArrivalVitals(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -1895,10 +2218,13 @@ export interface CposApi_app {
     deleteRecordTypes(args?: { facilityId?: string }): Promise<unknown>;
     /** 記録の一覧 (利用者・種類・期間で絞る)
      * GET /api/record-app/records / scope care-records:read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
-    getRecords(args?: { masterUserId?: string; insuredNumber?: string; userName?: string; filter?: string; from?: string; to?: string; limit?: number; includeVoided?: boolean; isUnclassified?: boolean; facilityId?: string }): Promise<unknown>;
+    getRecords(args?: { masterUserId?: string; insuredNumber?: string; userName?: string; filter?: string; from?: string; to?: string; limit?: number; includeVoided?: boolean; paginated?: boolean; cursor?: string; isUnclassified?: boolean; facilityId?: string }): Promise<unknown>;
     /** 記録を 1 件保存
      * POST /api/record-app/records / scope care-records:write / 認証 none / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postRecords(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 記録を 1 件だけ読む (= GET /api/care-records/v1/records/:id。確かめは一覧と同じ)
+     * GET /api/record-app/records/{id} / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getRecordsById(args: { id: string; facilityId?: string; masterUserId?: string; insuredNumber?: string; includeVoided?: boolean }): Promise<unknown>;
     /** (フル編集)
      * PUT /api/record-app/records/{id} / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putRecordsById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -2048,6 +2374,20 @@ export interface CposApi_app {
     /** 複数の記録本文のバイタルを項目ごとに集計 (平均・最小・最大・件数)
      * POST /api/record-extractors/vitals/summary / scope record-extractors:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postVitalsSummary(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
+  recordsPipeline: {
+    /** 記録について AI に質問する
+     * POST /api/records-pipeline/ask / scope care-records:ask-ai / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postAsk(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 申し送りを組み立てて見る (書き出さない)
+     * POST /api/records-pipeline/handover/preview / scope care-records:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postHandoverPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 申し送りを組み立てて書き出す
+     * POST /api/records-pipeline/handover/write / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postHandoverWrite(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 記録の入力を取りまとめて保存する
+     * POST /api/records-pipeline/process / scope care-records:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postProcess(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   reportedPlacements: {
     /** 届出上の人員配置の一覧
@@ -2326,19 +2666,19 @@ export interface CposApi_app {
     /** サービスコードマスタ (アプリ用) の一覧
      * GET /api/service-code-master/v1 / scope service-code-master:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
     getV1(args?: { facilityId?: string }): Promise<unknown>;
-    /** サービスコードマスタを登録
+    /** サービスコードマスタを登録 (読むだけにしたため断る)
      * POST /api/service-code-master/v1 / scope service-code-master:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** サービスコードマスタを 1 件取得
      * GET /api/service-code-master/v1/{id} / scope service-code-master:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 0 (2026-09-27) パス変数を埋める値が取れない / 模擬サーバ: 無し (501) */
     getV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
-    /** サービスコードマスタを更新
+    /** サービスコードマスタを更新 (読むだけにしたため断る)
      * PUT /api/service-code-master/v1/{id} / scope service-code-master:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putV1ById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** サービスコードマスタを削除 (管理操作)
+    /** サービスコードマスタを削除 (読むだけにしたため断る)
      * DELETE /api/service-code-master/v1/{id} / scope service-code-master:delete / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
-    /** Bulk import (admin only). Body: { items: ServiceCodeMasterEntry[] }
+    /** サービスコードマスタの一括投入 (読むだけにしたため断る)
      * POST /api/service-code-master/v1/import / scope service-code-master:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1Import(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
@@ -2353,8 +2693,8 @@ export interface CposApi_app {
      * GET /api/shifts/plans/{id} / scope shifts:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: assignments, conflicts, plan / 模擬サーバ: あり */
     getPlansById(args: { id: string; facilityId?: string }): Promise<unknown>;
     /** 割当の置換 (1 計画分をまとめて更新) + 変更履歴。 会社全体計画では割当ごとに facilityId (配置先事業所) を指定できる。
-     * PUT /api/shifts/plans/{id}/assignments / scope shifts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: あり (本文の形は spec/cpos-api.yaml。本物で実測) */
-    putPlansByIdAssignments(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+     * PUT /api/shifts/plans/{id}/assignments / scope shifts:write / 認証 both / 応答の形あり / 模擬サーバ: あり (本文の形は spec/cpos-api.yaml。本物で実測) */
+    putPlansByIdAssignments(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** シフト計画を確定
      * POST /api/shifts/plans/{id}/finalize / scope shifts:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: あり */
     postPlansByIdFinalize(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -2492,7 +2832,7 @@ export interface CposApi_app {
     /** 実績のまとめ読み (ドライバー画面・分担表の両方が使う)。
      * GET /api/transport/plans/{id}/run / scope transport:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getPlansByIdRun(args: { id: string; facilityId?: string }): Promise<unknown>;
-    /** 停車をまとめて置換 + summary 更新。body: { stops, trips?, facilityIds? } trips は便メタ (出発/到着時刻)、facilityIds は共同配送の参加事業所の更新。
+    /** 停車をまとめて置換 + summary 更新。body: { stops, trips?, facilityIds?, expectedVersionNo? } trips は便メタ (出発/到着時刻)、facilityIds は共同配送の参加事業所の更新。
      * PUT /api/transport/plans/{id}/stops / scope transport:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putPlansByIdStops(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 未割当の利用者に号車を提案する (**書き込まない**)。 本格的な経路最適化は送迎アプリが持つ。ここは定員・車いす枠・同じ住所を 守る決定論の下ごしらえで、どのアプリから呼んでも同じ答えになる。
@@ -2501,6 +2841,9 @@ export interface CposApi_app {
     /** 車両の走行記録 (出庫・帰庫のメーター)。号車ごとに 1 件。
      * PUT /api/transport/plans/{id}/vehicle-logs / scope transport:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putPlansByIdVehicleLogs(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 事業所 × 日の正計画を 1 つ返す (CPOS-G50-3)
+     * GET /api/transport/plans/canonical / scope transport:read / 認証 both / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getPlansCanonical(args: { facilityId: string; serviceDate: string }): Promise<unknown>;
     /** 送迎車両の一覧
      * GET /api/transport/vehicles / scope transport:read / 認証 both / facilityId 必須 / 実測 200 (2026-09-27) 応答の項目: capacity, createdAt, facilityId, garageAddress, garageLat, garageLng, id, isActive, name, organizationId, updatedAt, wheelchairCapacity / 模擬サーバ: 無し (501) */
     getVehicles(args: { facilityId: string }): Promise<unknown>;
@@ -2567,6 +2910,18 @@ export interface CposApi_app {
     /** 別の人の過去の番号を、いま別の人が持っているもの (番号の重なり) を一覧にする (書き込みなし)
      * GET /api/user-id-maintenance/v1/alias-collisions / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1AliasCollisions(args?: { facilityId?: string }): Promise<unknown>;
+    /** 番号の付け替えが無く、今その番号を持つ方に確かに結び付く AppData の行に、その方の不変 ID を書き足す予定を下見する (書く件数 eligible、書かない理由ごとの件数 excluded と要確認の合計 needsReview、アプリ・resource ごとの件数、事業所ごとの件数、対象の人数、止める理由の件数 stop と stopped・stopReason、1 回に書く上限 maxWritesPerRun、実行に渡す planDigest、見分けられない場合の説明 limitation。facilityId で 1 事業所に絞れる。氏名・番号・不変 ID・行の id は返さない。書き込みなし)
+     * GET /api/user-id-maintenance/v1/appdata-owner-backfill / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1AppdataOwnerBackfill(args?: { facilityId?: string }): Promise<unknown>;
+    /** 下見の planDigest を付けて、AppData の行への不変 ID の書き足しを実行する ({ confirm: true, planDigest, facilityId? })。計画が下見と違えば 409。範囲に other-known-holder か same-name-person があれば 409 (code: stop-condition) で何も書かない。書く直前に行を読み直し、不変 ID が既にある・番号が変わった行は書かない (更新日時は変えない)。1 回に書くのは上限まで (remaining が残れば nextPlanDigest で続ける)。件数だけ返し、監査にも件数だけ残す
+     * POST /api/user-id-maintenance/v1/appdata-owner-backfill / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV1AppdataOwnerBackfill(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** AppData の行 (全アプリ・全 resource) を、不変 ID (mu) のある行・無い行に分けてアプリ・resource ごとに数える。mu の無い行は、書き足せる件数 eligible と、書かない理由ごとの件数 excluded (番号が別の方に付け直された行 created-before-holder など行の持ち主の決まりの理由、previous-key、other-known-holder・same-name-person・holder-without-id-or-time、今の方の前の番号の別名より前の行 before-holder-key-event、app-data-native・vns-legacy-only) に分ける。mu のある行は決まりでどう結び付くか (withMasterUserIdBy)。件数とアプリ・resource の名前だけで、氏名・番号・不変 ID・行の id は返さない。書き込みなし
+     * GET /api/user-id-maintenance/v1/appdata-owner-check / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1AppdataOwnerCheck(args?: { facilityId?: string }): Promise<unknown>;
+    /** 割当・事業所別項目のほかの種類の行 (保存済みケアプラン storedCarePlans・書類 careDocuments・介護記録 careRecords・支援経過 progressNotes・ケアプラン連携 CSV の月の記録 exchangeRecords) が、被保険者番号だけで本人に結び付くかを、行の持ち主の決まりに当てて種類ごとに数える (cpos#550)。区分は (a) 番号は今の方だが別の方の不変 ID が付いている otherPersonsMu、(b) 不変 ID が無く、番号を今持つ方がその番号を持てた時刻より前に作られている createdBeforeHolder (そのうち、その番号を前に使っていた方に決まりで結ぶ件数 createdBeforeHolderTiedToEarlierUser)、(c) 決まらない undetermined (理由ごと undeterminedBy)。統合で消えた不変 ID (mergedMasterUserIds) は本人として数える。番号でもだれにも結び付かない行は区分の外 unmatched。事業所ごとの件数 facilities (区分に入る行のある事業所だけ)。kind で 1 つの種類に、facilityId で 1 つの事業所に絞れる (保存済みケアプランには事業所が無いので、事業所で絞ると数えない)。数えられなかった種類は counted: false と理由 (not-wired・read-failed・no-facility-on-rows)。件数と事業所 id だけで、氏名・番号・不変 ID・行の id は返さない。書き込みなし
+     * GET /api/user-id-maintenance/v1/other-kinds-owner-check / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1OtherKindsOwnerCheck(args?: { facilityId?: string }): Promise<unknown>;
     /** mu の直し (付け違い・統合で取り残された記録) の下見で、誰の記録が何件直る予定かを氏名付きで返す (書き込みなし)
      * GET /api/user-id-maintenance/v1/repair-people / scope master-users:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV1RepairPeople(args?: { facilityId?: string }): Promise<unknown>;
@@ -2600,21 +2955,27 @@ export interface CposApi_app {
   visitCheckins: {
     /** 訪問チェックインの一覧
      * GET /api/visit-checkins / scope visit-checkins:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    get(args?: { facilityId?: string }): Promise<unknown>;
+    get(args?: { facilityId?: string; insuredNumber?: string; staffId?: string; scheduleId?: string; kind?: string; from?: string; to?: string; limit?: number }): Promise<unknown>;
     /** 訪問チェックインを登録 (位置・時刻)
      * POST /api/visit-checkins / scope visit-checkins:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 訪問チェックインに、保存した後で位置だけを足す
+     * PATCH /api/visit-checkins/{id} / scope visit-checkins:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    patchById(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者を引けなくなった訪問の証跡を、番号ごとに一覧 (記録から辿った本人の手掛かりつき)
+     * GET /api/visit-checkins/orphans / scope visit-checkins:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
+    getOrphans(args?: { facilityId?: string }): Promise<unknown>;
   };
   visitNursingInstructions: {
     /** 訪問看護指示書の一覧 (事業所・利用者・種類・有効日で絞る)
-     * GET /api/visit-nursing-instructions/v1 / scope care-claim-candidates:read / 認証 both / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getV1(args?: { facilityId?: string }): Promise<unknown>;
+     * GET /api/visit-nursing-instructions/v1 / scope care-claim-candidates:read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    getV1(args?: { facilityId?: string; insuredNumber?: string; instructionType?: string; activeOn?: string }): Promise<unknown>;
     /** 訪問看護指示書を登録
-     * POST /api/visit-nursing-instructions/v1 / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postV1(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+     * POST /api/visit-nursing-instructions/v1 / scope care-claim-candidates:write / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    postV1(args: { body: unknown; facilityId?: string }): Promise<unknown>;
     /** 訪問看護指示書を更新
-     * PUT /api/visit-nursing-instructions/v1/{id} / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    putV1ById(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+     * PUT /api/visit-nursing-instructions/v1/{id} / scope care-claim-candidates:write / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    putV1ById(args: { id: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** 訪問看護指示書を削除
      * DELETE /api/visit-nursing-instructions/v1/{id} / scope care-claim-candidates:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteV1ById(args: { id: string; facilityId?: string }): Promise<unknown>;
@@ -2692,7 +3053,7 @@ export interface CposApi_app {
     /** 商品マスターを 1 件削除
      * DELETE /api/welfare-equipment/products/{id} / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteProductsById(args: { id: string; facilityId?: string }): Promise<unknown>;
-    /** 自社の価格表・商品マスターを一括取込 (Excel 貼り付け / CSV。TAIS コード優先で突合)
+    /** 自社の価格表・商品マスターを一括取込 (Excel 貼り付け / CSV。TAIS コード優先で突合。任意の列「単位数」は 0 以上の整数で、合わない行は理由つきで断る)
      * POST /api/welfare-equipment/products/import / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postProductsImport(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 登録済みの様式 (xlsx) の一覧
@@ -2706,7 +3067,7 @@ export interface CposApi_app {
     deleteTemplatesById(args: { id: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 利用者の共通評価の一覧 (読み取りのみ。本文は返さない)
      * GET /api/welfare-equipment/v2/assessments / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Assessments(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Assessments(args?: { masterUserId?: string; insuredNumber?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 共通評価を課題分析標準項目 23 項目の観測として開く (未対応の欄も返す)
      * GET /api/welfare-equipment/v2/assessments/{documentId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2AssessmentsByDocumentId(args: { documentId: string; facilityId?: string }): Promise<unknown>;
@@ -2716,10 +3077,13 @@ export interface CposApi_app {
     /** 福祉用具 v2: 個体の一覧 (出荷可否つき)
      * GET /api/welfare-equipment/v2/assets / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Assets(args?: { facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 個体の登録 (在庫で作り入庫の動きを残す。同じ商品の同じ製造番号は 409、商品マスタに無い商品は 422。STG-CPS14)
+     * POST /api/welfare-equipment/v2/assets / scope welfare-equipment:stock-manage / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2Assets(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 個体の移動履歴
      * GET /api/welfare-equipment/v2/assets/{assetId}/movements / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2AssetsByAssetIdMovements(args: { assetId: string; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 個体の移動記録 (回収は点検待ちへ。点検待ちのまま出荷しない)
+    /** 福祉用具 v2: 個体の移動記録 (回収は点検待ちへ。点検待ちのまま出荷しない。点検待ちの解除・破損・廃棄・引当・訂正 (紛失) で個体の状態を変える)
      * POST /api/welfare-equipment/v2/assets/{assetId}/movements / scope welfare-equipment:stock-manage / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2AssetsByAssetIdMovements(args: { assetId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 利用者ごとの担当者の一覧 (主担当・共同担当)
@@ -2737,6 +3101,21 @@ export interface CposApi_app {
     /** 福祉用具 v2: 運営確認資料のまとめ (欠落を隠さない)
      * POST /api/welfare-equipment/v2/audit-packs / scope welfare-equipment:export / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2AuditPacks(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 課金ルールの一覧 (その事業所と法人共通) (E2E-A18)
+     * GET /api/welfare-equipment/v2/billing-policies / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2BillingPolicies(args?: { facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 課金ルールを作る (未確認。月途中の開始・終了・交換・休止と端数処理は既定値なしで必須。同じ範囲で期間・適用の重なるルールと保険者番号で限ったルールは 422。重なりの 422 billing_policy_overlap の文に内部の id を入れず、重なったルールの id は data.overlappingPolicyIds。E2E-A18c) (E2E-A18)
+     * POST /api/welfare-equipment/v2/billing-policies / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2BillingPolicies(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 課金ルールの承認 (根拠が要る。未確認の扱いが残っていれば断る。版の不一致の 409 version_conflict は今の版の currentVersion と「承認していません」の文。E2E-A18c) (E2E-A18)
+     * POST /api/welfare-equipment/v2/billing-policies/{policyId}/confirm / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2BillingPoliciesByPolicyIdConfirm(args: { policyId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 未確認の課金ルールを消す (理由が要る。承認したルールは 422 policy_confirmed で、期間を終える。確かめた後に確定が入れば 409 version_conflict で、currentVersion は今の版・文は「何も消していません」。E2E-A18c) (E2E-A18b)
+     * POST /api/welfare-equipment/v2/billing-policies/{policyId}/delete / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2BillingPoliciesByPolicyIdDelete(args: { policyId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 課金ルールの適用の期間を終える (月の 1 日だけ。縮めるだけ。締めた月にかかる終わり方は 422 policy_end_in_closed_month。理由が要る。確認済みのルールも。終えた日・人・理由を残す。版の不一致の 409 は今の版の currentVersion と「期間を終えていません」の文。締めの保存先が無ければ 503 で終えない。E2E-A18c) (E2E-A18b)
+     * POST /api/welfare-equipment/v2/billing-policies/{policyId}/end / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2BillingPoliciesByPolicyIdEnd(args: { policyId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** この CPOS が提供する福祉用具契約の版と機能一覧 (未提供は missing)
      * GET /api/welfare-equipment/v2/capabilities / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Capabilities(args?: { facilityId?: string }): Promise<unknown>;
@@ -2746,19 +3125,19 @@ export interface CposApi_app {
     /** 福祉用具 v2: 居宅サービス計画の第2表を行に開く (判定できない行も返す)
      * GET /api/welfare-equipment/v2/care-plans/{carePlanId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2CarePlansByCarePlanId(args: { carePlanId: string; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 相談案件の一覧 (事業所内、担当・状態で絞り込み)
+    /** 福祉用具 v2: 相談案件の一覧 (事業所内、担当・状態で絞り込み。cursor で続き)
      * GET /api/welfare-equipment/v2/cases / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Cases(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Cases(args?: { limit?: number; cursor?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 相談の受付 (被保険者番号が未確定でも可。idempotencyKey 必須)
      * POST /api/welfare-equipment/v2/cases / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Cases(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 相談案件の詳細 (他事業所の案件は 404)
+    /** 福祉用具 v2: 相談案件の詳細 (他事業所の案件は 404。監査の記録から組み立てた履歴 history を付ける)
      * GET /api/welfare-equipment/v2/cases/{caseId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2CasesByCaseId(args: { caseId: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 相談案件の部分更新 (送った項目だけ変更。expectedVersion で版を突合)
      * PATCH /api/welfare-equipment/v2/cases/{caseId} / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchV2CasesByCaseId(args: { caseId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 相談案件の担当割当 (受付済みなら状態も担当割当へ進む)
+    /** 福祉用具 v2: 相談案件の担当割当 (受付済みなら状態も担当割当へ進む。次にやること・期限も保存する)
      * POST /api/welfare-equipment/v2/cases/{caseId}/assign / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2CasesByCaseIdAssign(args: { caseId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 相談案件の状態遷移 (許可された遷移のみ。終了・中止は理由が必須)
@@ -2770,10 +3149,10 @@ export interface CposApi_app {
     /** 福祉用具 v2: 数値列の意味を根拠つきで決める (承認済み価格にはしない)
      * POST /api/welfare-equipment/v2/commercial-observations/{observationId}/confirm-meaning / scope welfare-equipment:price-manage / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2CommercialObservationsByObservationIdConfirmMeaning(args: { observationId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 同意の一覧
+    /** 福祉用具 v2: 同意の一覧 (利用者・対象の文書 documentId・版 documentRevision で絞り込み)
      * GET /api/welfare-equipment/v2/consents / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Consents(args?: { facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 同意の記録 (同意時点の本文 hash が必須)
+    /** 福祉用具 v2: 同意の記録 (同意時点の本文 hash が必須)。計画書なら同じ利用者・事業所の確定した福祉用具サービス計画書の今の版 (STG-CPS10)。計画書でない文書は同じ法人・事業所・利用者の文書の今の版 (STG-CPS12)。取り消した・保管した文書 (document_void)・新しい版のある文書 (document_superseded) には記録しない (STG-CPS13)
      * POST /api/welfare-equipment/v2/consents / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Consents(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 同意の取下げ (削除せず履歴を残す。理由が必須)
@@ -2782,27 +3161,39 @@ export interface CposApi_app {
     /** 福祉用具 v2: 契約明細の実額での上限照合 (マスタ価格ではなく合意額を使う)
      * POST /api/welfare-equipment/v2/contract-price-check / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ContractPriceCheck(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 契約の一覧 (利用者・状態・案件で絞り込み)
+    /** 福祉用具 v2: 契約の一覧 (利用者・状態・案件・明細の行 ID (lineId。cpos#1388) で絞り込み。月額の合計 monthlyUnitsTotal・selfPayMonthlyYen・unclassifiedMonthlyYen は 1 個あたり × 数量の和。E2E-A18c。保険の貸与の単位数は 1 個の月額 × 数量 を 10 円で割って丸める。今月の課金ルールの数量の扱い quantityMultiplies と、月の計算と同じ数え方の単位数 billedMonthlyUnitsTotal。E2E-A18d)
      * GET /api/welfare-equipment/v2/contracts / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Contracts(args?: { facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 契約の作成 (下書き。明細の行 ID は永続)
+    /** 福祉用具 v2: 契約の作成 (下書き。明細の行 ID は永続)。相談案件・確定した計画書の今の版・比較提案の採用品目をサーバで確かめ、proposalId・productId・supplyKind を導く。比較提案を経ない保険の品目は 422 (STG-CPS10)
      * POST /api/welfare-equipment/v2/contracts / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Contracts(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 契約の詳細
      * GET /api/welfare-equipment/v2/contracts/{contractId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2ContractsByContractId(args: { contractId: string; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 契約の部分更新 (内容は合意前のみ。状態は下書き ↔ 内容確認済み)
+    /** 福祉用具 v2: 契約の部分更新 (内容は合意前のみ。状態は下書き ↔ 内容確認済み)。取り消した契約は何も直せない (contract_void)。合意した契約の計画書・比較提案・相談案件は改訂から (contract_immutable) (STG-CPS12)。終了した契約は何も直せない (contract_immutable、新しい契約を作る。STG-CPS13)
      * PATCH /api/welfare-equipment/v2/contracts/{contractId} / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchV2ContractsByContractId(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 契約の合意 (内容確認済み + 有効な同意が前提)
+    /** 福祉用具 v2: 契約の合意 (内容確認済み + 有効な同意が前提)。同意は契約の計画書のその版 (consentTarget) への同意であること (STG-CPS10)。改訂版は、改訂の連なりのどの合意にも使っていない同意だけ。改訂元と同じ計画書の版への同意は、改訂版を作った後に記録したものだけ (consent_reused、STG-CPS12・CPS13)。書き込みの取引の中で計画書・相談案件・比較提案を読み直し、変わっていれば合意をやり直したときと同じ 422 (STG-CPS17)。409 は REVISION_CONFLICT (currentVersion なし)・まれに CONTRACT_BINDING_AMBIGUOUS、503 AFFECTED_WORK_LIMIT
      * POST /api/welfare-equipment/v2/contracts/{contractId}/agree / scope welfare-equipment:contract-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ContractsByContractIdAgree(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 契約の改訂 (正本は上書きせず、改訂 draft を作る)
+    /** 福祉用具 v2: 契約の改訂 (正本は上書きせず、改訂 draft を作る)。計画書の版 (planDocument) の指定し直しが必須 (STG-CPS10)。改訂できるのは合意した契約 (同意済み・利用中) だけ。内容確認済みは 422 contract_not_agreed (下書きに戻して直す。CPOS-G86o)
      * POST /api/welfare-equipment/v2/contracts/{contractId}/amend / scope welfare-equipment:contract-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ContractsByContractIdAmend(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 契約の終了 (理由が必須)
      * POST /api/welfare-equipment/v2/contracts/{contractId}/end / scope welfare-equipment:contract-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ContractsByContractIdEnd(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 軽度者の例外給付の確認 (明細ごとに確かめた日と期間。{ confirmed: false, reason } で取り下げ) (E2E-A18)
+     * POST /api/welfare-equipment/v2/contracts/{contractId}/lines/{lineId}/exception-benefit / scope welfare-equipment:contract-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2ContractsByContractIdLinesByLineIdExceptionBenefit(args: { contractId: string; lineId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 保険資格の確認・例外給付の確認がその月に効くか (?serviceMonth=YYYY-MM。改訂の連なりをたどった結果。月の実績と同じ決め方。読むだけ。E2E-A18d)
+     * GET /api/welfare-equipment/v2/contracts/{contractId}/month-eligibility / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2ContractsByContractIdMonthEligibility(args: { contractId: string; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 保険資格の確認 (被保険者証を確かめた日を契約に残す。月の実績はこの記録のある契約を確認済みとして扱う。{ verified: false, reason } で取り消し) (E2E-A18)
+     * POST /api/welfare-equipment/v2/contracts/{contractId}/verify-insurance / scope welfare-equipment:contract-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2ContractsByContractIdVerifyInsurance(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 契約の取消し (合意前の下書き・内容確認済みだけ。理由が必須。物理削除しない) (STG-CPS10)
+     * POST /api/welfare-equipment/v2/contracts/{contractId}/void / scope welfare-equipment:void / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2ContractsByContractIdVoid(args: { contractId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 交付の一覧 (交付済みかどうかは実施記録で判定)
      * GET /api/welfare-equipment/v2/document-deliveries / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2DocumentDeliveries(args?: { facilityId?: string }): Promise<unknown>;
@@ -2812,9 +3203,9 @@ export interface CposApi_app {
     /** 福祉用具 v2: 交付の実施記録 (失敗も履歴に残す。失敗には理由が必須)
      * POST /api/welfare-equipment/v2/document-deliveries/{deliveryId}/record-attempt / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2DocumentDeliveriesByDeliveryIdRecordAttempt(args: { deliveryId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 書類一覧 (受領原本と自社文書を分け、出力と交付も分ける)
+    /** 福祉用具 v2: 書類一覧 (受領原本と自社文書を分け、出力と交付も分ける。masterUserId は本人で絞ってから上限 500 件。切ったら truncated・limit・truncatedMessage で知らせる)
      * GET /api/welfare-equipment/v2/documents / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Documents(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Documents(args?: { masterUserId?: string; insuredNumber?: string; documentType?: string; from?: string; to?: string; query?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 書き出せる種類と件数 (公表価格は選べる適用月つき)
      * GET /api/welfare-equipment/v2/exports / scope welfare-equipment:export / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Exports(args?: { facilityId?: string }): Promise<unknown>;
@@ -2830,13 +3221,13 @@ export interface CposApi_app {
     /** 福祉用具 v2: 確定した記録を登録様式へ差し込む (未記入の項目を隠さない)
      * POST /api/welfare-equipment/v2/form-templates/{templateId}/render / scope welfare-equipment:export / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2FormTemplatesByTemplateIdRender(args: { templateId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 他職種連携の一覧 (緊急時は案内つき)
+    /** 福祉用具 v2: 他職種連携の一覧 (送った相談と届いた相談。緊急時は案内つき)
      * GET /api/welfare-equipment/v2/handoffs / scope welfare-equipment:handoff-receive / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Handoffs(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Handoffs(args?: { direction?: string; masterUserId?: string; state?: string; purpose?: string; assignedToUserId?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 相談の送信 (目的を超える項目は共有しない。再送は 1 件に収束)
      * POST /api/welfare-equipment/v2/handoffs / scope welfare-equipment:handoff-send / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Handoffs(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 連携の詳細 (限定共有要旨)
+    /** 福祉用具 v2: 連携の詳細 (限定共有要旨。送った事業所と送り先の事業所から読める。送り先からは下書きを除く)
      * GET /api/welfare-equipment/v2/handoffs/{handoffId} / scope welfare-equipment:handoff-receive / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2HandoffsByHandoffId(args: { handoffId: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 結果の返答 (必要最小限。返答は解決ではない)
@@ -2845,10 +3236,13 @@ export interface CposApi_app {
     /** 福祉用具 v2: 受領・引受・対応中・完了 (送信には連絡した記録が必要)
      * POST /api/welfare-equipment/v2/handoffs/{handoffId}/transition / scope welfare-equipment:handoff-receive / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2HandoffsByHandoffIdTransition(args: { handoffId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 取込の結果 (行別。エラー・要確認も隠さない)
+    /** 福祉用具 v2: 相談の送り先の候補 (法人の福祉用具の事業所の id と名前だけ)
+     * GET /api/welfare-equipment/v2/handoffs/destinations / scope welfare-equipment:handoff-send / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2HandoffsDestinations(args?: { toApp?: string; masterUserId?: string; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 取込の結果 (行別。エラー・要確認も隠さない。台帳の取込は今の商品マスタに無いコードの一覧も返す)
      * GET /api/welfare-equipment/v2/imports/{importId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2ImportsByImportId(args: { importId: string; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 取込の適用 (人の承認後。除外は理由つきで残す)
+    /** 福祉用具 v2: 取込の適用 (人の承認後。除外は理由つきで残す。台帳の取込は商品マスタに無いコードの行も行の値で受け、その件数と一覧を返す)
      * POST /api/welfare-equipment/v2/imports/{importId}/apply / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ImportsByImportIdApply(args: { importId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 公表価格取込の適用月・データ種別の申告 (推測せず人が決める)
@@ -2860,7 +3254,7 @@ export interface CposApi_app {
     /** 福祉用具 v2: この取込に無い移行行を数える (下見) / 合言葉つきで消す (保守)
      * POST /api/welfare-equipment/v2/imports/{importId}/prune-absent / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ImportsByImportIdPruneAbsent(args: { importId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 取込の下見 (原本を残し、1 件も書き込まない)
+    /** 福祉用具 v2: 取込の下見 (原本を残し、1 件も書き込まない。台帳の取込は商品マスタに無いコードの件数と一覧も返す)
      * POST /api/welfare-equipment/v2/imports/preview / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2ImportsPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 本人 ID の付け替え (統合で消えた ID の記録を、人が指定した利用者へ。理由必須)
@@ -2893,13 +3287,16 @@ export interface CposApi_app {
     /** 福祉用具 v2: 過去資料からの業務知識の下見 (個人を含まない交換形式)
      * POST /api/welfare-equipment/v2/knowledge/preview / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2KnowledgePreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 納品・交換・回収の一覧
+    /** 福祉用具 v2: 納品・交換・回収の一覧 (?jobId= で 1 件に絞ると、確定の前の材料 gate を付けて返す)
      * GET /api/welfare-equipment/v2/logistics / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2Logistics(args?: { facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 作業の登録 (現場の確認は未記録で始まる)
+    /** 福祉用具 v2: 作業の登録 (現場の確認は未記録で始まる。contractId があれば利用者・案件・区分・明細を契約から決める。取り消した契約からは作らない。回収の作業は collectionOfPlacementIds で回収する台帳の行を名指しできる。cpos#1388)
      * POST /api/welfare-equipment/v2/logistics / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Logistics(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 作業の実施記録 (finalize で確定ゲートを通り、台帳を作る)
+    /** 福祉用具 v2: 作業 1 件 (status・明細の品名と月額・確定のゲートの材料と判定 gate)
+     * GET /api/welfare-equipment/v2/logistics/{jobId} / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2LogisticsByJobId(args: { jobId: string; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 作業の実施記録 (finalize で確定ゲートを通り、台帳を作る。回収の作業は名指しした台帳の行を collected・endedOn = 実施日にする。cpos#1388)
      * POST /api/welfare-equipment/v2/logistics/{jobId}/complete / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2LogisticsByJobIdComplete(args: { jobId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 納品明細の写真を 1 枚登録 (base64 JSON。本体は GCS、明細の photos に id を足す。実施完了の後も可)
@@ -2962,19 +3359,22 @@ export interface CposApi_app {
     /** 福祉用具 v2: 確認の無効化 (無効化した確認で次回期日を後ろ倒しにしない)
      * POST /api/welfare-equipment/v2/monitorings/{sessionId}/void / scope welfare-equipment:void / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonitoringsBySessionIdVoid(args: { sessionId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 月次実績の計算 (未確認の課金ルールでは確定させない)
+    /** 福祉用具 v2: 月次実績の計算 (未確認の課金ルールでは確定させない。回収日・終了した契約の終了日はその日も使った日として数える。E2E-A18b)
      * POST /api/welfare-equipment/v2/monthly-actuals/preview / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonthlyActualsPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 月次の締め (古い計算では締めない。確定できない行があれば締めない)
+    /** 福祉用具 v2: 月の締めの状態を月で読む (締めの記録が無い月は空の一覧。404 にしない)
+     * GET /api/welfare-equipment/v2/monthly-closes / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV2MonthlyCloses(args: { serviceMonth: string; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 月次の締め (古い計算では締めない = 422 preview_stale。文は理由ごと (対象の一覧・契約・納品の内容・課金ルール・計算のしかた)。E2E-A18c。確定できない行があれば締めない。読んだ版のときだけ書き、間にほかの操作が書いていたら 409 version_conflict。E2E-A18d)
      * POST /api/welfare-equipment/v2/monthly-closes/{closeId}/close / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonthlyClosesByCloseIdClose(args: { closeId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 請求候補への連携 (業務キーに再計算版を含めない)
+    /** 福祉用具 v2: 請求候補への連携 (業務キーに再計算版を含めない。読んだ版のときだけ書き、間に CPOS の確定の印などが書いていたら 409 version_conflict。CPOS の確定の印 cposActualsConfirmedAt を残す。E2E-A18d)
      * POST /api/welfare-equipment/v2/monthly-closes/{closeId}/export / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonthlyClosesByCloseIdExport(args: { closeId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 請求候補との突合 (件数だけでなく金額まで見る)
      * POST /api/welfare-equipment/v2/monthly-closes/{closeId}/reconcile / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonthlyClosesByCloseIdReconcile(args: { closeId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 締め直し (理由が必須。送出済みの記録は消さない)
+    /** 福祉用具 v2: 締め直し (理由が必須。送出済みの記録は消さない。CPOS で確定・承認した福祉用具の月の実績がある月は 422 actuals_confirmed_in_cpos (承認済みがあれば「請求の担当に差し戻しを頼んでから」の文。E2E-A18c)、確かめられなければ (CPOS の実績の保存先が配線されていないときも。E2E-A18c) 422 actuals_unverifiable_in_cpos。E2E-A18b。確かめた後に CPOS で確定が入れば 409 version_conflict で開け直さない。E2E-A18c)
      * POST /api/welfare-equipment/v2/monthly-closes/{closeId}/reopen / scope welfare-equipment:billing-review / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2MonthlyClosesByCloseIdReopen(args: { closeId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 確認義務の一覧 (制度期限・計画期日・臨時期限の最早で並ぶ)
@@ -3001,21 +3401,27 @@ export interface CposApi_app {
     /** 福祉用具 v2: 連携イベントの再送 (登録済みの配信先のみ。二重配信しない)
      * POST /api/welfare-equipment/v2/outbox/{eventId}/deliver / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2OutboxByEventIdDeliver(args: { eventId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者 1 人の現在の福祉用具 (種目・商品名・貸与/販売・期間・提供事業所)。担当している他の事業所から読む
+     * GET /api/welfare-equipment/v2/person-equipment / scope welfare-equipment:person-read / 認証 both / 応答の形あり / 模擬サーバ: 無し (501) */
+    getV2PersonEquipment(args?: { masterUserId?: string; insuredNumber?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 設置台帳の一覧 (同じ商品 2 個は 2 行)
      * GET /api/welfare-equipment/v2/placements / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Placements(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Placements(args?: { masterUserId?: string; state?: string; productId?: string; contractLineId?: string; contractId?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 台帳 1 行の訂正 (移行した行の設置場所・数量・期間・月額。月額は結び付いた契約行にも書く)
      * PATCH /api/welfare-equipment/v2/placements/{placementId} / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchV2PlacementsByPlacementId(args: { placementId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 台帳 1 行の履歴 (由来の納品と個体の移動)
      * GET /api/welfare-equipment/v2/placements/{placementId}/history / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2PlacementsByPlacementIdHistory(args: { placementId: string; facilityId?: string }): Promise<unknown>;
-    /** 福祉用具 v2: 計画書の下書きを作る (空、または過去の計画書の本文を写す。本人の識別と計画期間は写さない)
+    /** 福祉用具 v2: 計画書の下書きを作る (空、または過去の計画書の本文を写す。本人の識別と計画期間は写さない)。相談案件 caseId を付けて空から作ると、確定した比較提案の採用品目を品目に入れる (STG-CPS10)
      * POST /api/welfare-equipment/v2/plans / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2Plans(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 計画書の下書き保存 (不足があっても保存でき、確定だけを止める)
      * PATCH /api/welfare-equipment/v2/plans/{documentId} / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchV2PlansByDocumentId(args: { documentId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 相談案件の確定した比較提案の採用品目を、下書きの計画書の品目に足す (今ある行は変えない。行の planItemId = 比較提案の itemId) (STG-CPS10)
+     * POST /api/welfare-equipment/v2/plans/{documentId}/adopted-items / scope welfare-equipment:write / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PlansByDocumentIdAdoptedItems(args: { documentId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 計画書の確定 (確定済みは上書きせず改訂する)
      * POST /api/welfare-equipment/v2/plans/{documentId}/approve / scope welfare-equipment:plan-approve / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2PlansByDocumentIdApprove(args: { documentId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -3055,6 +3461,9 @@ export interface CposApi_app {
     /** 福祉用具 v2: 自社価格の承認 (同じ期間に有効版が 2 つできる場合は拒否)
      * POST /api/welfare-equipment/v2/prices/{priceId}/approve / scope welfare-equipment:price-manage / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV2PricesByPriceIdApprove(args: { priceId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 福祉用具 v2: 承認した自社価格・仕入の価格の期間を終える (今日以降・今の終わりより前。価格を変えるときに使う)
+     * POST /api/welfare-equipment/v2/prices/{priceId}/end / scope welfare-equipment:price-manage / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postV2PricesByPriceIdEnd(args: { priceId: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 過去資料から見つかった商品候補 (商品マスタではない)
      * GET /api/welfare-equipment/v2/product-candidates / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getV2ProductCandidates(args?: { facilityId?: string }): Promise<unknown>;
@@ -3138,7 +3547,7 @@ export interface CposApi_app {
     getV2VisitSchedules(args?: { from?: string; to?: string; kind?: string; assignedTo?: string; includePerformed?: string; facilityId?: string }): Promise<unknown>;
     /** 福祉用具 v2: 今日の仕事 (誰の・何が止まっていて・次に何をするか)
      * GET /api/welfare-equipment/v2/worklist / scope welfare-equipment:read / 認証 both / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    getV2Worklist(args?: { facilityId?: string }): Promise<unknown>;
+    getV2Worklist(args?: { urgency?: string; dueBefore?: string; limit?: string; cursor?: string; facilityId?: string }): Promise<unknown>;
   };
   wellKnown: {
     /** 認可サーバのメタデータ (RFC 8414)
@@ -3442,9 +3851,6 @@ export interface CposApi_session {
     /** 請求: kaigo-kokuhorenの取得 (exports/kaigo-kokuhoren)
      * GET /api/billing/v1/exports/kaigo-kokuhoren / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
     getV1ExportsKaigoKokuhoren(args?: { facilityId?: string }): Promise<unknown>;
-    /** 施設基準カタログ (UI の選択肢用)。standard / exampleName / codeCount。
-     * GET /api/billing/v1/facility-standards / scope billing:read / 認証 session / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getV1FacilityStandards(args?: { facilityId?: string }): Promise<unknown>;
     /** 請求: 1 件取得 (imports/:jobId)
      * GET /api/billing/v1/imports/{jobId} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 0 (2026-09-27) パス変数を埋める値が取れない / 模擬サーバ: 無し (501) */
     getV1ImportsByJobId(args: { jobId: string; facilityId?: string }): Promise<unknown>;
@@ -3475,6 +3881,9 @@ export interface CposApi_session {
     /** 請求: seedの登録・実行 (receipt-code-tables/seed)
      * POST /api/billing/v1/receipt-code-tables/seed / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1ReceiptCodeTablesSeed(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 請求: 明細書を見られる事業所の一覧 (statement-facilities)
+     * GET /api/billing/v1/statement-facilities / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getV1StatementFacilities(args?: { facilityId?: string }): Promise<unknown>;
     /** 請求: statementsの取得 (statements)
      * GET /api/billing/v1/statements / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
     getV1Statements(args?: { facilityId?: string }): Promise<unknown>;
@@ -3514,7 +3923,7 @@ export interface CposApi_session {
     /** 請求: 削除 (statements/:id/lines/:lineId)
      * DELETE /api/billing/v1/statements/{id}/lines/{lineId} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteV1StatementsByIdLinesByLineId(args: { id: string; lineId: string; facilityId?: string }): Promise<unknown>;
-    /** 請求: lockの登録・実行 (statements/:id/lock)
+    /** 請求: 明細書をロックする (金額を確定し、検証が通れば locked)
      * POST /api/billing/v1/statements/{id}/lock / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1StatementsByIdLock(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 請求明細書を出力済みにする
@@ -3535,7 +3944,7 @@ export interface CposApi_session {
     /** 請求明細書のロックを解除
      * POST /api/billing/v1/statements/{id}/unlock / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1StatementsByIdUnlock(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 請求: 検証 (statements/:id/validate)
+    /** 請求: 明細書を 1 枚検証し、誤り (validationErrors) を保存する
      * POST /api/billing/v1/statements/{id}/validate / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1StatementsByIdValidate(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 請求: export.csvの取得 (statements/export.csv)
@@ -3637,6 +4046,15 @@ export interface CposApi_session {
     postV2SubjectCandidates(args: { facilityId: string; serviceDomain: string; masterUserId?: string; body: unknown }): Promise<unknown>;
   };
   carePlanCsv: {
+    /** 確定した実績を他社の居宅へ返す: ZIP
+     * POST /api/care-plan-csv/actuals-return/download / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postActualsReturnDownload(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 確定した実績を他社の居宅へ返す: 送信フォルダに置く
+     * POST /api/care-plan-csv/actuals-return/place / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postActualsReturnPlace(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 確定した実績を他社の居宅へ返す: 下見 (何も書かない)
+     * POST /api/care-plan-csv/actuals-return/preview / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postActualsReturnPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** ケアプラン連携 CSV: applyの登録・実行 (bulk-import/apply)
      * POST /api/care-plan-csv/bulk-import/apply / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postBulkImportApply(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -3703,6 +4121,15 @@ export interface CposApi_session {
     /** SourceHub から AI 抽出 (現 MVP は 501 stub)
      * POST /api/care-plan-csv/extract/preview / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postExtractPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 自社の居宅の提供票を他社のサービス事業所へ送る: ZIP (CPOS-G35-3)
+     * POST /api/care-plan-csv/provider-send/download / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postProviderSendDownload(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 自社の居宅の提供票を他社のサービス事業所へ送る: 送信フォルダに置く (CPOS-G35-3)
+     * POST /api/care-plan-csv/provider-send/place / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postProviderSendPlace(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 自社の居宅の提供票を他社のサービス事業所へ送る: 下見 (何も書かない。CPOS-G35-3)
+     * POST /api/care-plan-csv/provider-send/preview / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postProviderSendPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 外部 CSV を validate
      * POST /api/care-plan-csv/validate-files / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postValidateFiles(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -3721,7 +4148,7 @@ export interface CposApi_session {
   carePlans: {
     /** ケアプラン: 一覧
      * GET /api/care-plans / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
-    get(args?: { facilityId?: string }): Promise<unknown>;
+    get(args?: { insuredNumber?: string; status?: string; proposalGroupId?: string; createdBy?: string; sharedWith?: string; limit?: number; facilityId?: string }): Promise<unknown>;
     /** (新規ドラフト or 既存上書き)
      * POST /api/care-plans / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -3770,8 +4197,8 @@ export interface CposApi_session {
      * POST /api/care-records/v1/records/process / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV1RecordsProcess(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** バイタルの集計 (期間・利用者ごと)
-     * GET /api/care-records/vitals-summary / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
-    getVitalsSummary(args?: { facilityId?: string }): Promise<unknown>;
+     * GET /api/care-records/vitals-summary / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
+    getVitalsSummary(args: { facilityId: string; insuredNumber?: string; from?: string; to?: string }): Promise<unknown>;
   };
   careReminders: {
     /** リマインダー: 一覧
@@ -3932,7 +4359,7 @@ export interface CposApi_session {
     getById(args: { id: string; facilityId?: string }): Promise<unknown>;
   };
   exports: {
-    /** エクスポート (v4): 作成
+    /** ケアプランデータ連携 (V4) の利用者補足情報 (UPHOSOKU) を利用者ごとに作る
      * POST /api/exports/v4 / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postV4(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** エクスポート (v4): v4-bundleの登録・実行 (v4-bundle)
@@ -3986,16 +4413,34 @@ export interface CposApi_session {
   facilities: {
     /** 通所の出席状況 (日付ごと)
      * GET /api/facilities/{facilityId}/attendance / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
-    getByFacilityIdAttendance(args: { facilityId: string }): Promise<unknown>;
+    getByFacilityIdAttendance(args: { facilityId: string; date: string; view?: string }): Promise<unknown>;
     /** 出席を登録
      * POST /api/facilities/{facilityId}/attendance / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByFacilityIdAttendance(args: { facilityId: string; body?: unknown }): Promise<unknown>;
     /** 出席を更新 (時刻・欠席理由)
      * PATCH /api/facilities/{facilityId}/attendance/{id} / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     patchByFacilityIdAttendanceById(args: { facilityId: string; id: string; body?: unknown }): Promise<unknown>;
+    /** その日の利用の確定 (出席 → 通所の実績を確定にする)
+     * POST /api/facilities/{facilityId}/attendance/confirm / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postByFacilityIdAttendanceConfirm(args: { facilityId: string; body?: unknown }): Promise<unknown>;
+    /** 出席を 1 人 1 日 1 件で書く (人 × 日の upsert)
+     * PUT /api/facilities/{facilityId}/attendance/day / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    putByFacilityIdAttendanceDay(args: { facilityId: string; body?: unknown }): Promise<unknown>;
+    /** 同じ人・同じ日に重なった出欠を見比べる
+     * GET /api/facilities/{facilityId}/attendance/duplicates / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByFacilityIdAttendanceDuplicates(args: { facilityId: string; date: string }): Promise<unknown>;
+    /** 重なった出欠の 1 件を残し、もう 1 件を履歴に残して集計から外す
+     * POST /api/facilities/{facilityId}/attendance/duplicates/resolve / 認証 session / facilityId 必須 / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postByFacilityIdAttendanceDuplicatesResolve(args: { facilityId: string; body: unknown }): Promise<unknown>;
     /** 本体とサテライトをまとめて請求する最初の月を設定する (管理者のみ)
      * PUT /api/facilities/{id}/billing-office-grouping / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putByIdBillingOfficeGrouping(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** トリケアから移した実績の一番新しい提供月 (月を入れる所とそのサテライト。月を変えられる人のみ)
+     * GET /api/facilities/{id}/tricare-latest-month / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByIdTricareLatestMonth(args: { id: string; facilityId?: string }): Promise<unknown>;
+    /** CPOS で請求を始める提供月の一覧 (事業所ごと。管理者のみ)
+     * GET /api/facilities/claim-start-months / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getClaimStartMonths(args?: { facilityId?: string }): Promise<unknown>;
     /** サテライトの設定の点検 (本体と違う事業所番号などを一覧にする。管理者のみ)
      * GET /api/facilities/satellite-link-report / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getSatelliteLinkReport(args?: { facilityId?: string }): Promise<unknown>;
@@ -4255,6 +4700,9 @@ export interface CposApi_session {
     /** バックアップ (super_admin): Google Cloud 側の完全なバックアップの状況 (過去の時点への復元・予定バックアップ・毎晩の書き出し・削除の保護・復元した写し) を読む
      * GET /api/maintenance/cloud-backup/v1/status / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getCloudBackupV1Status(args?: { facilityId?: string }): Promise<unknown>;
+    /** 保守: 記録・実績・AppData の人の名前の欄に残ったメールアドレスを職員の名前に直す (super_admin 専用・既定は下見・実行は下見の planHash が要る・応答は件数だけ)
+     * POST /api/maintenance/person-name-emails / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postPersonNameEmails(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 保守: テスト利用者の試験データを片付ける (super_admin 専用・既定は dry-run・要実行理由)
      * POST /api/maintenance/purge-user-test-data / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postPurgeUserTestData(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -4297,13 +4745,13 @@ export interface CposApi_session {
     get(args?: { facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: 作成
      * POST /api/master-users / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    post(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    post(args: { body: unknown; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: 1 件取得 (:insuredNumber)
      * GET /api/master-users/{insuredNumber} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
     getByInsuredNumber(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: 更新 (:insuredNumber)
      * PUT /api/master-users/{insuredNumber} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    putByInsuredNumber(args: { insuredNumber: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    putByInsuredNumber(args: { insuredNumber: string; body: unknown; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: 削除 (:insuredNumber)
      * DELETE /api/master-users/{insuredNumber} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     deleteByInsuredNumber(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
@@ -4352,6 +4800,18 @@ export interface CposApi_session {
     /** 利用者マスタ: 更新 (:insuredNumber/important-matters)
      * PUT /api/master-users/{insuredNumber}/important-matters / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putByInsuredNumberImportantMatters(args: { insuredNumber: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 公費の一覧 (1 件ずつ直す口の kouhiId と、読んだときの並びの指紋 digest つき)
+     * GET /api/master-users/{insuredNumber}/kouhi / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getByInsuredNumberKouhi(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 公費を 1 件足す (ほかの公費は変えない。読んだときの並びから変わっていれば 409)
+     * POST /api/master-users/{insuredNumber}/kouhi / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postByInsuredNumberKouhi(args: { insuredNumber: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 公費を 1 件直す・閉じる (終わりの日を入れる。取込の公費の id・source は残す)
+     * PATCH /api/master-users/{insuredNumber}/kouhi/{kouhiId} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    patchByInsuredNumberKouhiByKouhiId(args: { insuredNumber: string; kouhiId: string; body: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 入れ間違えた公費を 1 件消す (手で入れた公費だけ。取込の公費は 409、終わりの日を入れて閉じる)
+     * DELETE /api/master-users/{insuredNumber}/kouhi/{kouhiId} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    deleteByInsuredNumberKouhiByKouhiId(args: { insuredNumber: string; kouhiId: string; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: personal-record-entriesの取得 (:insuredNumber/personal-record-entries)
      * GET /api/master-users/{insuredNumber}/personal-record-entries / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
     getByInsuredNumberPersonalRecordEntries(args: { insuredNumber: string; facilityId?: string }): Promise<unknown>;
@@ -4391,13 +4851,16 @@ export interface CposApi_session {
     /** 利用者マスタ: export.csvの取得 (export.csv)
      * GET /api/master-users/export.csv / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getExportCsv(args?: { facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 全員分の割当の事業所 ID (一覧の「事業所」の列と絞り込み用。在籍中の行だけ。読むだけ) (facility-ids)
+     * GET /api/master-users/facility-ids / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getFacilityIds(args?: { facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: import-csvの登録・実行 (import-csv)
      * POST /api/master-users/import-csv / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postImportCsv(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 利用者マスタ: import-trikea-csvの登録・実行 (import-trikea-csv)
+    /** 利用者マスタ: トリケアトプス形式 CSV の取込 (下見 dryRun → 確認 → 取込)
      * POST /api/master-users/import-trikea-csv / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postImportTrikeaCsv(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 利用者マスタ: import-trikea-csv-pairの登録・実行 (import-trikea-csv-pair)
+    /** 利用者マスタ: トリケアトプスの利用者マスタCSV・介護保険マスタCSV の 2 ファイル取込 (下見 dryRun → 確認 → 取込)
      * POST /api/master-users/import-trikea-csv-pair / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postImportTrikeaCsvPair(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: 登録の前に、同じ方らしい登録 (字体違いの名前・ふりがな・被保険者番号) を探す (likely-same)
@@ -4451,6 +4914,9 @@ export interface CposApi_session {
     /** 利用者マスタ: プレビュー (retire-temp-insured-numbers/preview)
      * POST /api/master-users/retire-temp-insured-numbers/preview / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postRetireTempInsuredNumbersPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: 提供時間区分の検査の一覧 (語彙に無い区分・通所介護の曜日の区分と開始・終了の抜け。読むだけ) (service-time-check)
+     * GET /api/master-users/service-time-check / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    getServiceTimeCheck(args?: { facilityId?: string; includeInactive?: string }): Promise<unknown>;
     /** 利用者マスタ: split-namesの登録・実行 (split-names)
      * POST /api/master-users/split-names / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postSplitNames(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
@@ -4460,6 +4926,12 @@ export interface CposApi_session {
     /** 利用者マスタ: 1 件取得 (sync-jobs/:jobId)
      * GET /api/master-users/sync-jobs/{jobId} / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     getSyncJobsByJobId(args: { jobId: string; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: トリケア取込の「今使っているアカウントを決められない」方を「利用中のアカウントで取り込む」と決める・取り消す (trikea-active-account)
+     * POST /api/master-users/trikea-active-account / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTrikeaActiveAccount(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+    /** 利用者マスタ: トリケア取込の二重登録らしい方を「同じ方」「別の方」と決める (trikea-same-person)
+     * POST /api/master-users/trikea-same-person / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postTrikeaSamePerson(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
     /** 利用者マスタ: unresolved-refsの取得 (unresolved-refs)
      * GET /api/master-users/unresolved-refs / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 501 (2026-09-27) 利用者統合の復旧機能は現在無効です。保守作業時のみ有効化されます / 模擬サーバ: 無し (501) */
     getUnresolvedRefs(args?: { facilityId?: string }): Promise<unknown>;
@@ -4546,6 +5018,11 @@ export interface CposApi_session {
     /** Personal Access Token: 失効 (:id/revoke)
      * POST /api/personal-access-tokens/{id}/revoke / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postByIdRevoke(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
+  phoneLookup: {
+    /** 電話番号で探す (着信の番号が誰かを、登録された番号から候補の一覧で返す)
+     * POST /api/phone-lookup / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    post(args: { body: unknown; facilityId?: string }): Promise<unknown>;
   };
   platform: {
     /** currentUser + 事業所 + 有効設定
@@ -4766,20 +5243,6 @@ export interface CposApi_session {
     /** 記録: unclassifiedの取得 (unclassified)
      * GET /api/records/unclassified / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 実測 401 (2026-09-27) 認証が必要です / 模擬サーバ: 無し (501) */
     getUnclassified(args?: { facilityId?: string }): Promise<unknown>;
-  };
-  recordsPipeline: {
-    /** 記録に AI で質問する (パイプライン)
-     * POST /api/records-pipeline/ask / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postAsk(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 申し送りの生成プレビュー
-     * POST /api/records-pipeline/handover/preview / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postHandoverPreview(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 申し送りを生成して書き込む
-     * POST /api/records-pipeline/handover/write / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postHandoverWrite(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
-    /** 記録入力をパイプラインに流す POST /process body: { facilityId, rawText, specifiedUserName?, recordTypes?, skipAi?, visitData? }
-     * POST /api/records-pipeline/process / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
-    postProcess(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   restore: {
     /** 過去の状態から戻す: この機能が使えるか
@@ -5060,6 +5523,11 @@ export interface CposApi_session {
      * PUT /api/system-settings/user-folders / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     putUserFolders(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
   };
+  telemetry: {
+    /** 画面完了までの所要時間を送る (管理画面が自動で送る。経路・種類・所要時間・API の数だけ)
+     * POST /api/telemetry/screen-timing / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
+    postScreenTiming(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;
+  };
   test: {
     /** ワークフロー対応のリスト（status フィルタ対応）
      * GET /api/test/apps / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
@@ -5230,9 +5698,6 @@ export interface CposApi_session {
     putByIdPreferences(args: { id: string; body?: unknown; facilityId?: string }): Promise<unknown>;
   };
   visitCheckins: {
-    /** 訪問チェックイン: orphansの取得 (orphans)
-     * GET /api/visit-checkins/orphans / scope visit-checkins:read / 認証 session / 実測 200 (2026-09-27) 応答の項目: items / 模擬サーバ: 無し (501) */
-    getOrphans(args?: { facilityId?: string }): Promise<unknown>;
     /** body: { facilityId?, from, to?, masterUserId?, dryRun? }
      * POST /api/visit-checkins/reassign / scope visit-checkins:write / 認証 session / 応答の形: 未確認 (生の JSON。項目名を推測しない) / 模擬サーバ: 無し (501) */
     postReassign(args?: { body?: unknown; facilityId?: string }): Promise<unknown>;

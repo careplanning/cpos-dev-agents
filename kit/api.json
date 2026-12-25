@@ -1,9 +1,9 @@
 {
  "generatedFrom": {
   "version": "0.1.0",
-  "revision": "main@eda959dc9",
-  "fetchedAt": "2026-12-08",
-  "operations": 1659
+  "revision": "staging@60fc4f7a",
+  "fetchedAt": "2026-12-25",
+  "operations": 1806
  },
  "note": "client が実行時に読む operation の表。kit の保守者が生成器 (gen-api) で spec/cpos-openapi.json から作る。手で編集しない",
  "operations": [
@@ -288,7 +288,7 @@
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "利用者の被保険者番号"
+     "description": "利用者で 1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (並び・limit・続き cursor の決まりは今までどおり。アラートは番号だけを持つので、前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed を付ける (paginated / cursor の { items, nextCursor } は本文の personLookup: failed も)。別名表・名簿を読めずに本人を引けないときは 503 master-user-scope-unavailable。詳細検索 GET /api/alerts/search は今までどおり完全一致 [CPOS-G74q]"
     },
     {
      "name": "since",
@@ -302,7 +302,21 @@
      "in": "query",
      "required": false,
      "type": "integer",
-     "description": "最大件数"
+     "description": "最大件数。paginated / cursor のときは 1 ページの件数 (既定 100 / 上限 500)"
+    },
+    {
+     "name": "paginated",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true なら { items, nextCursor } 形式で返す (省略時は今までどおり素の配列)。2026-11-29 (STG-CPS22)"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "前ページのレスポンスの nextCursor をそのまま (ふだんは前のページの最後のアラートの id。1 回に読む量の上限で止めたときは封じた位置 acur1.…)。指定すると paginated 扱い。見つからない・見えない・指定した事業所の外の id と、壊れた・別の条件の cursor は先頭から"
     },
     {
      "name": "targetResource",
@@ -322,7 +336,7 @@
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": false,
    "fakeBody": false,
    "mcp": "alerts_list",
@@ -346,7 +360,7 @@
      "updatedAt"
     ]
    },
-   "sig": "7ca8dbd7813b"
+   "sig": "4b4feda965af"
   },
   {
    "id": "post_api_alerts",
@@ -488,7 +502,7 @@
    "name": "postByIdResolve",
    "method": "POST",
    "path": "/api/alerts/{id}/resolve",
-   "summary": "解決済みへ (resolvedNote 付与可)",
+   "summary": "解決済みへ (メモは note か resolvedNote。両方あれば note)",
    "tags": [
     "アラート"
    ],
@@ -1221,7 +1235,7 @@
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "前ページのレスポンスの nextCursor。指定すると paginated 扱い"
+     "description": "前ページのレスポンスの nextCursor (中身を読まずにそのまま)。指定すると paginated 扱い。読み途中に消えた行があっても、変わらない行は抜けない。読み途中に更新された行は先頭へ移るので、その読みでは出ないことがある (先頭から読み直すと出る)。読めない cursor は先頭から [CPOS-G75]"
     },
     {
      "name": "limit",
@@ -1229,6 +1243,13 @@
      "required": false,
      "type": "integer",
      "description": "1 ページの件数。paginated のときは既定 100 / 上限 500"
+    },
+    {
+     "name": "fields",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "meta を渡すと、本文 (data) を省いた封筒 (id・鍵・状態・日付・作成者・更新日時など) だけを返す。見える行・ページの切り方・権限は付けないときと同じ (機密・本人限定・事業所の境界もそのまま)。省略時は今までどおり data 付き。meta のほかの値・空・複数指定は 400 invalid_fields。古い CPOS は知らずに data 付きで返すので、GET /api/capabilities の appData.listFieldsMeta を確かめてから頼る"
     }
    ],
    "hasBody": false,
@@ -1238,7 +1259,7 @@
    "fake": true,
    "fakeBody": false,
    "mcp": null,
-   "sig": "21f1d9ac38c5"
+   "sig": "551fa40ca10e"
   },
   {
    "id": "post_api_app_data_appId_resource",
@@ -2571,13 +2592,13 @@
     }
    ],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
    "hasResponseSchema": false,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "b47f75a2a399"
+   "sig": "76f82e1def88"
   },
   {
    "id": "post_api_apps_appId_ai_promptKey_run_document",
@@ -2607,13 +2628,13 @@
     }
    ],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
    "hasResponseSchema": false,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "3717eadf7d9e"
+   "sig": "7b60f34f1c6f"
   },
   {
    "id": "post_api_apps_appId_ai_document_uploads",
@@ -5344,6 +5365,264 @@
    "sig": "8866bcbd7021"
   },
   {
+   "id": "get_api_billing_masters_kaigo_insurer_service_codes",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getKaigoInsurerServiceCodes",
+   "method": "GET",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes",
+   "summary": "総合事業の保険者ごとの単位数表",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [
+    {
+     "name": "insurerNumber",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "保険者番号 (6 桁の数字)。必須。無い・6 桁でない・2 つ以上は 400"
+    },
+    {
+     "name": "serviceKind",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "サービス種類 (A1〜AF)"
+    },
+    {
+     "name": "kind",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "basic / addon / reduction"
+    },
+    {
+     "name": "validOn",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "この日に有効な行だけ (YYYY-MM-DD)"
+    },
+    {
+     "name": "q",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "コード・名称の部分一致"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "description": "最大件数 (5000 まで)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c8e877537533"
+  },
+  {
+   "id": "get_api_billing_masters_kaigo_insurer_service_codes_export_csv",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getKaigoInsurerServiceCodesExportCsv",
+   "method": "GET",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/export.csv",
+   "summary": "総合事業の保険者ごとの単位数表を CSV で書き出す",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [
+    {
+     "name": "insurerNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "保険者番号 (6 桁の数字)。必須。無い・6 桁でない・2 つ以上は 400"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "692f80dc326f"
+  },
+  {
+   "id": "post_api_billing_masters_kaigo_insurer_service_codes_import_apply",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "postKaigoInsurerServiceCodesImportApply",
+   "method": "POST",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/import/apply",
+   "summary": "総合事業の保険者ごとの単位数表 CSV を取込",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a764d98418a4"
+  },
+  {
+   "id": "post_api_billing_masters_kaigo_insurer_service_codes_import_preview",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "postKaigoInsurerServiceCodesImportPreview",
+   "method": "POST",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/import/preview",
+   "summary": "総合事業の保険者ごとの単位数表 CSV 取込のプレビュー",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "486463ad627a"
+  },
+  {
+   "id": "post_api_billing_masters_kaigo_insurer_service_codes_remove_apply",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "postKaigoInsurerServiceCodesRemoveApply",
+   "method": "POST",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/remove/apply",
+   "summary": "総合事業の保険者ごとの単位数表の行を消す",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "2e0d7db27003"
+  },
+  {
+   "id": "post_api_billing_masters_kaigo_insurer_service_codes_remove_preview",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "postKaigoInsurerServiceCodesRemovePreview",
+   "method": "POST",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/remove/preview",
+   "summary": "総合事業の保険者ごとの単位数表の行を消す前の確かめ",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c9b5cdbd9c07"
+  },
+  {
+   "id": "get_api_billing_masters_kaigo_insurer_service_codes_template_csv",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getKaigoInsurerServiceCodesTemplateCsv",
+   "method": "GET",
+   "path": "/api/billing-masters/kaigo/insurer-service-codes/template.csv",
+   "summary": "総合事業の保険者ごとの単位数表 CSV のひな形",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "606cb2ac00f0"
+  },
+  {
+   "id": "get_api_billing_masters_kaigo_insurers",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getKaigoInsurers",
+   "method": "GET",
+   "path": "/api/billing-masters/kaigo/insurers",
+   "summary": "総合事業の単位数表がある保険者の一覧",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "71fc5cd3c286"
+  },
+  {
+   "id": "get_api_billing_masters_kaigo_public_expense_programs",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getKaigoPublicExpensePrograms",
+   "method": "GET",
+   "path": "/api/billing-masters/kaigo/public-expense-programs",
+   "summary": "公費の制度表 (法別番号ごとの公費の給付率・優先順位)",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7c9d34d8ed0f"
+  },
+  {
    "id": "get_api_billing_masters_kaigo_service_codes",
    "ns": "app",
    "group": "billingMasters",
@@ -5396,6 +5675,97 @@
    "sig": "9a78c1cc1dc1"
   },
   {
+   "id": "get_api_billing_masters_self_pay_items",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "getSelfPayItems",
+   "method": "GET",
+   "path": "/api/billing-masters/self-pay-items",
+   "summary": "保険外 (自費) サービスの品目の一覧 (事業所ごと。既定は使っている品目だけ)",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 (無ければ X-Cpos-Facility-Id)"
+    },
+    {
+     "name": "includeInactive",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "使っていない品目も返す"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a8ef085f7b69"
+  },
+  {
+   "id": "put_api_billing_masters_self_pay_items_id",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "putSelfPayItemsById",
+   "method": "PUT",
+   "path": "/api/billing-masters/self-pay-items/{id}",
+   "summary": "保険外 (自費) の品目を 1 件直す (コード・事業所・移した印は直せない。開いたあとに直されていたら 409)",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "69fcdd5256c7"
+  },
+  {
+   "id": "post_api_billing_masters_self_pay_items_import",
+   "ns": "app",
+   "group": "billingMasters",
+   "name": "postSelfPayItemsImport",
+   "method": "POST",
+   "path": "/api/billing-masters/self-pay-items/import",
+   "summary": "保険外 (自費) の品目の一括の取込 (dryRun 既定 true = 下見。false のときだけ書く)",
+   "tags": [
+    "請求マスタ"
+   ],
+   "auth": "both",
+   "scope": "billing-masters:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "997f6e83b84d"
+  },
+  {
    "id": "post_api_billing_masters_service_codes",
    "ns": "app",
    "group": "billingMasters",
@@ -5425,7 +5795,7 @@
    "name": "putServiceCodesById",
    "method": "PUT",
    "path": "/api/billing-masters/service-codes/{id}",
-   "summary": "DELETE /service-codes/:id",
+   "summary": "サービスコードを 1 件更新",
    "tags": [
     "請求マスタ"
    ],
@@ -6127,7 +6497,7 @@
   },
   {
    "id": "get_api_billing_v1_facility_standards",
-   "ns": "session",
+   "ns": "app",
    "group": "billing",
    "name": "getV1FacilityStandards",
    "method": "GET",
@@ -6136,7 +6506,7 @@
    "tags": [
     "請求"
    ],
-   "auth": "session",
+   "auth": "both",
    "scope": "billing:read",
    "params": [],
    "hasBody": false,
@@ -6415,6 +6785,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "7f5115259a97"
+  },
+  {
+   "id": "get_api_billing_v1_statement_facilities",
+   "ns": "session",
+   "group": "billing",
+   "name": "getV1StatementFacilities",
+   "method": "GET",
+   "path": "/api/billing/v1/statement-facilities",
+   "summary": "請求: 明細書を見られる事業所の一覧 (statement-facilities)",
+   "tags": [
+    "請求"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "babd2599e7d8"
   },
   {
    "id": "get_api_billing_v1_statements",
@@ -6831,7 +7224,7 @@
    "name": "postV1StatementsByIdLock",
    "method": "POST",
    "path": "/api/billing/v1/statements/{id}/lock",
-   "summary": "請求: lockの登録・実行 (statements/:id/lock)",
+   "summary": "請求: 明細書をロックする (金額を確定し、検証が通れば locked)",
    "tags": [
     "請求"
    ],
@@ -7052,7 +7445,7 @@
    "name": "postV1StatementsByIdValidate",
    "method": "POST",
    "path": "/api/billing/v1/statements/{id}/validate",
-   "summary": "請求: 検証 (statements/:id/validate)",
+   "summary": "請求: 明細書を 1 枚検証し、誤り (validationErrors) を保存する",
    "tags": [
     "請求"
    ],
@@ -7193,7 +7586,35 @@
    ],
    "auth": "both",
    "scope": "care-claim-candidates:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM"
+    },
+    {
+     "name": "program",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "kaigo / iryou など"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (行は番号ごとに別のまま。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -7208,7 +7629,7 @@
      "items"
     ]
    },
-   "sig": "33bc4b943e18"
+   "sig": "271cbeb66b41"
   },
   {
    "id": "put_api_care_billing_contexts_v1_id",
@@ -7276,7 +7697,22 @@
    ],
    "auth": "both",
    "scope": "care-claim-candidates:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 ID (無ければトークンの事業所の範囲)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (行は番号ごとに別のまま。今の番号の行が先。前の番号を今ほかの方が持っていれば、その番号の下の本人の行は読まない)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -7291,7 +7727,7 @@
      "items"
     ]
    },
-   "sig": "3c9c05fd2830"
+   "sig": "18573791d5c7"
   },
   {
    "id": "get_api_care_billing_plans_v1_id",
@@ -7382,6 +7818,29 @@
    "sig": "ed47b9ddece6"
   },
   {
+   "id": "post_api_care_billing_plans_v1_migrate_app_data",
+   "ns": "app",
+   "group": "careBillingPlans",
+   "name": "postV1MigrateAppData",
+   "method": "POST",
+   "path": "/api/care-billing-plans/v1/migrate-app-data",
+   "summary": "AppData の billing-plans (record・hvc・vns) を CPOS が読んで CareBillingPlan へ移す (下見が既定)",
+   "tags": [
+    "請求予定"
+   ],
+   "auth": "both",
+   "scope": "care-claim-candidates:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0ed159f5d0d4"
+  },
+  {
    "id": "get_api_care_claim_candidates_v1",
    "ns": "app",
    "group": "careClaimCandidates",
@@ -7394,7 +7853,53 @@
    ],
    "auth": "both",
    "scope": "care-claim-candidates:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 ID (事業所限定のトークンは必須)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (行は番号ごとに別のまま。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM"
+    },
+    {
+     "name": "serviceDomain",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "sourceActualId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -7409,7 +7914,7 @@
      "items"
     ]
    },
-   "sig": "b29ff4866549"
+   "sig": "9949e4d4409a"
   },
   {
    "id": "get_api_care_claim_candidates_v1_id",
@@ -7745,7 +8250,7 @@
      "in": "query",
      "required": false,
      "type": "integer",
-     "description": "最大件数"
+     "description": "最大件数 (呼び出し元が読める書類で数える)。切れたときは limitReached: true が付く"
     }
    ],
    "hasBody": false,
@@ -8222,14 +8727,14 @@
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "保存された様式の正確なkey。訪問看護・福祉用具の共通SDKでは必須。domainだけで様式を選ばない"
+     "description": "保存された様式の正確なkey。訪問看護・福祉用具の共通SDKでは必須。domainだけで様式を選ばない。福祉用具で省略したときは保存済み文書のkeyを使う (STG-CPS14)。送ったkeyが文書と違えば409"
     },
     {
      "name": "caseId",
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "福祉用具では必須。保存済み文書summary.weCaseIdの案件と一致すること"
+     "description": "福祉用具の案件。保存済み文書summary.weCaseIdの案件と一致すること (違えば404)。省略したときは保存済み文書の案件を使う (STG-CPS14)"
     }
    ],
    "hasBody": false,
@@ -8461,6 +8966,36 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "34653ce4be5c"
+  },
+  {
+   "id": "post_api_care_documents_v1_id_reattach_visit_basis",
+   "ns": "app",
+   "group": "careDocuments",
+   "name": "postV1ByIdReattachVisitBasis",
+   "method": "POST",
+   "path": "/api/care-documents/v1/{id}/reattach-visit-basis",
+   "summary": "訪問看護アプリから移した、AI の下書きの印のある訪問看護報告書に、訪問の記録の版 (確定するときの臨床の確かめの根拠) を人が付け直す (CPOS-G43c)",
+   "tags": [
+    "業務ドキュメント"
+   ],
+   "auth": "both",
+   "scope": "care-documents:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "dc33872afaf7"
   },
   {
    "id": "post_api_care_documents_v1_id_revert_canonical",
@@ -9203,6 +9738,29 @@
    "sig": "200e54d971c4"
   },
   {
+   "id": "post_api_care_documents_v1_import_vendor_export",
+   "ns": "app",
+   "group": "careDocuments",
+   "name": "postV1ImportVendorExport",
+   "method": "POST",
+   "path": "/api/care-documents/v1/import-vendor-export",
+   "summary": "トリケアから移す書類を、プレビュー → 実行の 2 段で受ける (CPOS-G32)",
+   "tags": [
+    "業務ドキュメント"
+   ],
+   "auth": "both",
+   "scope": "care-documents:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bdacd0cb814e"
+  },
+  {
    "id": "get_api_care_documents_v1_inbox",
    "ns": "app",
    "group": "careDocuments",
@@ -9526,6 +10084,89 @@
     }
    },
    "sig": "87969fceb8b5"
+  },
+  {
+   "id": "get_api_care_management_month_facts_v1",
+   "ns": "app",
+   "group": "careManagementMonthFacts",
+   "name": "getV1",
+   "method": "GET",
+   "path": "/api/care-management-month-facts/v1",
+   "summary": "居宅の月の事実の一覧 (事業所 × 月。利用者ごとの person と事業所の office)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-management-month-facts:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "YYYY-MM"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "6a3f24771959"
+  },
+  {
+   "id": "put_api_care_management_month_facts_v1_office",
+   "ns": "app",
+   "group": "careManagementMonthFacts",
+   "name": "putV1Office",
+   "method": "PUT",
+   "path": "/api/care-management-month-facts/v1/office",
+   "summary": "事業所 × 月の体制を置く (居宅介護支援費 (Ⅰ)(Ⅱ)・取扱件数・特定事業所加算・減算の届出など)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-management-month-facts:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "afd3de3b1fc6"
+  },
+  {
+   "id": "put_api_care_management_month_facts_v1_person",
+   "ns": "app",
+   "group": "careManagementMonthFacts",
+   "name": "putV1Person",
+   "method": "PUT",
+   "path": "/api/care-management-month-facts/v1/person",
+   "summary": "利用者 × 月の算定の事実を置く (モニタリング・初回・入院の情報提供・退院退所の連携など)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-management-month-facts:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "5c8c0faa506b"
   },
   {
    "id": "get_api_care_management_v1_capabilities",
@@ -12829,6 +13470,75 @@
    "sig": "03228f2f071e"
   },
   {
+   "id": "post_api_care_plan_csv_actuals_return_download",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postActualsReturnDownload",
+   "method": "POST",
+   "path": "/api/care-plan-csv/actuals-return/download",
+   "summary": "確定した実績を他社の居宅へ返す: ZIP",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7063c1b17192"
+  },
+  {
+   "id": "post_api_care_plan_csv_actuals_return_place",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postActualsReturnPlace",
+   "method": "POST",
+   "path": "/api/care-plan-csv/actuals-return/place",
+   "summary": "確定した実績を他社の居宅へ返す: 送信フォルダに置く",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "768ba998eed3"
+  },
+  {
+   "id": "post_api_care_plan_csv_actuals_return_preview",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postActualsReturnPreview",
+   "method": "POST",
+   "path": "/api/care-plan-csv/actuals-return/preview",
+   "summary": "確定した実績を他社の居宅へ返す: 下見 (何も書かない)",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1f0e8bad44f6"
+  },
+  {
    "id": "post_api_care_plan_csv_bulk_import_apply",
    "ns": "session",
    "group": "carePlanCsv",
@@ -13478,6 +14188,98 @@
    "sig": "20b10e801889"
   },
   {
+   "id": "post_api_care_plan_csv_hosoku_import_preview",
+   "ns": "app",
+   "group": "carePlanCsv",
+   "name": "postHosokuImportPreview",
+   "method": "POST",
+   "path": "/api/care-plan-csv/hosoku-import/preview",
+   "summary": "利用者補足情報 (UPHOSOKU) の CSV を読み、取込候補の行を返す下見 (何も書かない。CPOS-G69)",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "both",
+   "scope": "facility-users:import-preview",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bd5e11813d38"
+  },
+  {
+   "id": "post_api_care_plan_csv_provider_send_download",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postProviderSendDownload",
+   "method": "POST",
+   "path": "/api/care-plan-csv/provider-send/download",
+   "summary": "自社の居宅の提供票を他社のサービス事業所へ送る: ZIP (CPOS-G35-3)",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "b09d316e87fd"
+  },
+  {
+   "id": "post_api_care_plan_csv_provider_send_place",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postProviderSendPlace",
+   "method": "POST",
+   "path": "/api/care-plan-csv/provider-send/place",
+   "summary": "自社の居宅の提供票を他社のサービス事業所へ送る: 送信フォルダに置く (CPOS-G35-3)",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "b0070189d608"
+  },
+  {
+   "id": "post_api_care_plan_csv_provider_send_preview",
+   "ns": "session",
+   "group": "carePlanCsv",
+   "name": "postProviderSendPreview",
+   "method": "POST",
+   "path": "/api/care-plan-csv/provider-send/preview",
+   "summary": "自社の居宅の提供票を他社のサービス事業所へ送る: 下見 (何も書かない。CPOS-G35-3)",
+   "tags": [
+    "ケアプラン連携 CSV"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1ccc5851d3b5"
+  },
+  {
    "id": "post_api_care_plan_csv_validate_files",
    "ns": "session",
    "group": "carePlanCsv",
@@ -13582,7 +14384,46 @@
    ],
    "auth": "session",
    "scope": null,
-   "params": [],
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る (全角の数字は今までどおり正規化する)。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (並び・件数の上限 limit は束ねてから当てる。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed を付ける (配列で返すので本文は変えない) [CPOS-G74q]"
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "proposalGroupId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "createdBy",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "me で自分"
+    },
+    {
+     "name": "sharedWith",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -13595,7 +14436,7 @@
     "at": "2026-09-27",
     "note": "認証が必要です"
    },
-   "sig": "4bbd30573a95"
+   "sig": "d8e564b1b150"
   },
   {
    "id": "post_api_care_plans",
@@ -14060,6 +14901,29 @@
    "sig": "be7d9364f1b8"
   },
   {
+   "id": "post_api_care_records_v1_day_service_absence",
+   "ns": "app",
+   "group": "careRecords",
+   "name": "postV1DayServiceAbsence",
+   "method": "POST",
+   "path": "/api/care-records/v1/day-service/absence",
+   "summary": "休みを出席に書く (業務日誌の「休み」)",
+   "tags": [
+    "介護記録"
+   ],
+   "auth": "both",
+   "scope": "care-records:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c9636cb7dfcb"
+  },
+  {
    "id": "post_api_care_records_v1_day_service_arrival_vitals",
    "ns": "app",
    "group": "careRecords",
@@ -14173,6 +15037,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "59000d26da5d"
+  },
+  {
+   "id": "post_api_care_records_v1_import_vendor_export",
+   "ns": "app",
+   "group": "careRecords",
+   "name": "postV1ImportVendorExport",
+   "method": "POST",
+   "path": "/api/care-records/v1/import-vendor-export",
+   "summary": "トリケアから移す記録を、プレビュー → 実行の 2 段で受ける (CPOS-G32b)",
+   "tags": [
+    "介護記録"
+   ],
+   "auth": "both",
+   "scope": "care-records:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "cedc7484b40d"
   },
   {
    "id": "post_api_care_records_v1_maintenance_record_time_fix",
@@ -14441,7 +15328,7 @@
    "name": "getV1Records",
    "method": "GET",
    "path": "/api/care-records/v1/records",
-   "summary": "記録の一覧 (利用者・種類・期間で絞る)",
+   "summary": "記録の一覧 (利用者・種類・期間で絞る。paginated=true / cursor で続きを読む)",
    "tags": [
     "介護記録"
    ],
@@ -14454,16 +15341,37 @@
      "required": false,
      "type": "boolean",
      "description": "true で取消済み (recordStatus='voided') も返す (取消の取り消しの入口)。既定は落とす"
+    },
+    {
+     "name": "paginated",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true で続きを読む初めのページ (応答に nextCursor を足す)。cursor も paginated も無い呼び出しは今までどおり (nextCursor を返さない)。並びは新しい日付の順 (同じ日付は時刻の新しい順、同じ時刻は id の降順。旧シートの行は行の印)。旧シートを読む移行中の事業所は cursor の無い一覧と同じ読み方 (期間があれば旧シートを含めて 1 回で読み、無ければ読まない)。未分類の一覧 (isUnclassified=true) とは併せて使えない (400)"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "前のページの nextCursor (封じた文字列。中身は読めない)。同じ条件 (事業所・本人・期間・絞り込み・取消済みの扱い) でだけ使える (違えば・壊れていれば 400 INVALID_CURSOR)。件数 (limit) はページごとに変えてよい。件数が limit より少なくても nextCursor があれば続きがあり、null なら終わり"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "description": "返す件数 (既定 200)。paginated=true / cursor のときは 1 ページの件数で 1〜500 の整数 (違えば 400)"
     }
    ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "3eea06dfaa20"
+   "sig": "a4efea5d3d8f"
   },
   {
    "id": "post_api_care_records_v1_records",
@@ -14487,6 +15395,64 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "d66d19da2c2c"
+  },
+  {
+   "id": "get_api_care_records_v1_records_id",
+   "ns": "app",
+   "group": "careRecords",
+   "name": "getV1RecordsById",
+   "method": "GET",
+   "path": "/api/care-records/v1/records/{id}",
+   "summary": "記録を 1 件だけ読む (権限・事業所の範囲・本人の確かめは一覧と同じ)",
+   "tags": [
+    "介護記録"
+   ],
+   "auth": "both",
+   "scope": "care-records:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 (X-Cpos-Facility-Id ヘッダ可)。無ければ 400"
+    },
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "本人の不変 ID (mu_*)。付けると本人の記録でなければ 404 (一覧と同じ)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "現番号・旧番号・仮番号。付けると一覧と同じ本人の確かめ"
+    },
+    {
+     "name": "includeVoided",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true で取消済みも読む (一覧と同じ)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1e14fd141082"
   },
   {
    "id": "put_api_care_records_v1_records_id",
@@ -15575,10 +16541,38 @@
    ],
    "auth": "session",
    "scope": null,
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す の記録をまとめる (答えの insuredNumber は渡した値のまま。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
-   "facilityRequired": false,
+   "facilityRequired": true,
    "hasResponseSchema": false,
    "fake": false,
    "fakeBody": false,
@@ -15588,7 +16582,7 @@
     "at": "2026-09-27",
     "note": "認証が必要です"
    },
-   "sig": "4cd004834edd"
+   "sig": "3ed248217d08"
   },
   {
    "id": "get_api_care_reminders",
@@ -16069,6 +17063,75 @@
    "sig": "bddc227f16e9"
   },
   {
+   "id": "post_api_care_schedule_exceptions_bulk",
+   "ns": "app",
+   "group": "careScheduleExceptions",
+   "name": "postBulk",
+   "method": "POST",
+   "path": "/api/care-schedule-exceptions/bulk",
+   "summary": "休み・入院を期間で入れる (人 × 期間 × 種類。最大 62 日)",
+   "tags": [
+    "スケジュール例外"
+   ],
+   "auth": "both",
+   "scope": "care-schedule-exceptions:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "6d92e3488294"
+  },
+  {
+   "id": "post_api_care_schedule_exceptions_bulk_void",
+   "ns": "app",
+   "group": "careScheduleExceptions",
+   "name": "postBulkVoid",
+   "method": "POST",
+   "path": "/api/care-schedule-exceptions/bulk/void",
+   "summary": "休み・入院を期間で取り消す",
+   "tags": [
+    "スケジュール例外"
+   ],
+   "auth": "both",
+   "scope": "care-schedule-exceptions:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "101944af4c8c"
+  },
+  {
+   "id": "get_api_care_schedule_exceptions_periods",
+   "ns": "app",
+   "group": "careScheduleExceptions",
+   "name": "getPeriods",
+   "method": "GET",
+   "path": "/api/care-schedule-exceptions/periods",
+   "summary": "休み・入院を期間で入れた記録の一覧",
+   "tags": [
+    "スケジュール例外"
+   ],
+   "auth": "both",
+   "scope": "care-schedule-exceptions:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "88614f5f43ee"
+  },
+  {
    "id": "get_api_care_schedules",
    "ns": "app",
    "group": "careSchedules",
@@ -16403,6 +17466,98 @@
    "sig": "4e0a0611ceff"
   },
   {
+   "id": "post_api_care_schedules_import_tricare_v1_apply",
+   "ns": "app",
+   "group": "careSchedules",
+   "name": "postImportTricareV1Apply",
+   "method": "POST",
+   "path": "/api/care-schedules/import/tricare/v1/apply",
+   "summary": "トリケアから移す予定の一括取込を実行 (同じ入力は 2 回目に増えない)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "8c9d6e2bf379"
+  },
+  {
+   "id": "post_api_care_schedules_import_tricare_v1_preview",
+   "ns": "app",
+   "group": "careSchedules",
+   "name": "postImportTricareV1Preview",
+   "method": "POST",
+   "path": "/api/care-schedules/import/tricare/v1/preview",
+   "summary": "トリケアから移す予定の一括取込の下見 (件数と理由だけ。書き込みなし)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "29ca830ca7dc"
+  },
+  {
+   "id": "post_api_care_schedules_import_tricare_v1_remove_apply",
+   "ns": "app",
+   "group": "careSchedules",
+   "name": "postImportTricareV1RemoveApply",
+   "method": "POST",
+   "path": "/api/care-schedules/import/tricare/v1/remove/apply",
+   "summary": "取り込んだ予定を消す (取込が作ったままの予定だけ)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e1cb0d454cdf"
+  },
+  {
+   "id": "post_api_care_schedules_import_tricare_v1_remove_preview",
+   "ns": "app",
+   "group": "careSchedules",
+   "name": "postImportTricareV1RemovePreview",
+   "method": "POST",
+   "path": "/api/care-schedules/import/tricare/v1/remove/preview",
+   "summary": "取り込んだ予定を消す下見 (事業所ごと。数だけ。消さない)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "4474c2ec73d1"
+  },
+  {
    "id": "get_api_care_schedules_occurrences",
    "ns": "app",
    "group": "careSchedules",
@@ -16669,7 +17824,90 @@
    ],
    "auth": "both",
    "scope": "care-service-actuals:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 ID (事業所限定のトークンは必須)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (行は番号ごとに別のまま。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
+    },
+    {
+     "name": "scheduleId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "serviceDomain",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "serviceType",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "insuranceProgram",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "dateFrom",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    },
+    {
+     "name": "dateTo",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    },
+    {
+     "name": "sourceAppId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "sourceResource",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "sourceRecordId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -16713,7 +17951,7 @@
      ]
     }
    },
-   "sig": "18ac82826fb1"
+   "sig": "384bb169283b"
   },
   {
    "id": "post_api_care_service_actuals_v1",
@@ -16954,6 +18192,36 @@
    "sig": "c270dccdda44"
   },
   {
+   "id": "post_api_care_service_actuals_v1_id_welfare_area_addons",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1ByIdWelfareAreaAddons",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/{id}/welfare-area-addons",
+   "summary": "福祉用具の月の実績の下書きに、特別地域・中山間の加算の行を人が足す",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "de9cb7e64bcc"
+  },
+  {
    "id": "post_api_care_service_actuals_v1_bulk_from_app_data",
    "ns": "app",
    "group": "careServiceActuals",
@@ -17082,6 +18350,75 @@
    "sig": "c3d9c1ba709b"
   },
   {
+   "id": "post_api_care_service_actuals_v1_import_tricare",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1ImportTricare",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/import/tricare",
+   "summary": "トリケアから移す過去の実績 (介護) の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9d103db974cc"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_import_tricare_self_pay",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1ImportTricareSelfPay",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/import/tricare-self-pay",
+   "summary": "トリケアから移す保険外 (自費) の実績の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a8a55da35133"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_maintenance_attendance_actuals",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MaintenanceAttendanceActuals",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/maintenance/attendance-actuals",
+   "summary": "出席からの通所の実績のやり直しと、古い経路 (記録の「通所」の札) の実績の片付け (下見 → 実行。admin・super_admin のセッションのみ)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "611c8cf29a77"
+  },
+  {
    "id": "post_api_care_service_actuals_v1_maintenance_project_care_records",
    "ns": "app",
    "group": "careServiceActuals",
@@ -17103,6 +18440,75 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "a2dc07fce2d7"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_maintenance_recode_from_plan",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MaintenanceRecodeFromPlan",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/maintenance/recode-from-plan",
+   "summary": "提供票の再交付を実績へ: 再交付でその日の計画のコードが変わった実績の下見と、名指しした候補の直し (admin・super_admin のセッションのみ)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c183bf35f43f"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_maintenance_retry_follow",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MaintenanceRetryFollow",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/maintenance/retry-follow",
+   "summary": "記録の変化に実績を追随させるのに失敗した残りをやり直す (下見 → 実行。admin・super_admin のセッションのみ)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "71a34897adc3"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_medical_visit_nursing",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MedicalVisitNursing",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/medical-visit-nursing",
+   "summary": "トリケアから移す医療保険の訪問看護の実績の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "209a64e3bb5f"
   },
   {
    "id": "get_api_care_service_actuals_v1_metrics",
@@ -17202,7 +18608,7 @@
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "1 人に絞る"
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (行は番号ごとに別のまま。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
     },
     {
      "name": "state",
@@ -17298,6 +18704,75 @@
    "sig": "d1b21ce61a85"
   },
   {
+   "id": "post_api_care_service_actuals_v1_monthly_build_apply",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MonthlyBuildApply",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/monthly-build/apply",
+   "summary": "月の実績を書く (下見と同じ中身のときだけ。職員の操作)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "582c0812b7c4"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_monthly_build_confirm",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MonthlyBuildConfirm",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/monthly-build/confirm",
+   "summary": "月の実績を確定にする (職員が確かめた実績。職員の操作)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "77302ce703c2"
+  },
+  {
+   "id": "post_api_care_service_actuals_v1_monthly_build_preview",
+   "ns": "app",
+   "group": "careServiceActuals",
+   "name": "postV1MonthlyBuildPreview",
+   "method": "POST",
+   "path": "/api/care-service-actuals/v1/monthly-build/preview",
+   "summary": "月の実績の下見 (小規模多機能 73・75、居宅介護支援 43・介護予防支援 46、福祉用具貸与 17・67、訪問の同一建物減算、通所 15・78 の月単位の加算。何も書かない)",
+   "tags": [
+    "サービス実績"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:read",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "d7cfaaaeecd9"
+  },
+  {
    "id": "get_api_care_service_actuals_v1_monthly_close",
    "ns": "app",
    "group": "careServiceActuals",
@@ -17379,7 +18854,7 @@
      "in": "query",
      "required": false,
      "type": "string",
-     "description": "1 人に絞る"
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を 1 人分として返す (前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致 [CPOS-G74b]"
     },
     {
      "name": "includeDays",
@@ -17515,6 +18990,409 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "0451b7e896c7"
+  },
+  {
+   "id": "get_api_care_usage_plans_v1",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "getV1",
+   "method": "GET",
+   "path": "/api/care-usage-plans/v1",
+   "summary": "居宅から見た提供票の一覧 (その事業所の系列 (事業所番号 + 役目) の全部の版。本体・サテライトのどちらが作った版も。交付した版には系列ごとの有効な日 validFrom・validTo)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "居宅の事業所 ID"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (系列は番号ごとに別のまま。並び・有効な日は事業所の一覧と同じ。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける。1 つの番号の系列だけを使う呼び手は、返った items を自分の番号の行に絞る [CPOS-G74r]"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bd3add0f3e18"
+  },
+  {
+   "id": "put_api_care_usage_plans_v1",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "putV1",
+   "method": "PUT",
+   "path": "/api/care-usage-plans/v1",
+   "summary": "提供票の下書きを書く (居宅 × 利用者 × 月で 1 件。expectedDigest で二重書きを防ぐ)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0bad5315ad25"
+  },
+  {
+   "id": "get_api_care_usage_plans_v1_id",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "getV1ById",
+   "method": "GET",
+   "path": "/api/care-usage-plans/v1/{id}",
+   "summary": "提供票 1 件 (系列の居宅 (本体・サテライト) の所属は全部。提供する事業所の所属は交付した版の自分の行だけ。ほかは 404)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "b36555a08d61"
+  },
+  {
+   "id": "post_api_care_usage_plans_v1_id_issue",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "postV1ByIdIssue",
+   "method": "POST",
+   "path": "/api/care-usage-plans/v1/{id}/issue",
+   "summary": "提供票を交付する (draft → issued。前の版を superseded に。提供する自社の事業所ごとに知らせ cpos.care-usage.issued)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "ea5fcb3c86b0"
+  },
+  {
+   "id": "post_api_care_usage_plans_v1_id_withdraw",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "postV1ByIdWithdraw",
+   "method": "POST",
+   "path": "/api/care-usage-plans/v1/{id}/withdraw",
+   "summary": "交付の取り下げ (理由必須。版は消さない。置き換えた前の版を issued に戻し、その知らせを出し直す)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "69657283fb29"
+  },
+  {
+   "id": "post_api_care_usage_plans_v1_import_linkage_csv_apply",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "postV1ImportLinkageCsvApply",
+   "method": "POST",
+   "path": "/api/care-usage-plans/v1/import-linkage-csv/apply",
+   "summary": "他社の居宅の連携 CSV を提供票として入れる (E2E-A25。下見と同じファイル + expectedPreviewHash。source.kind linkage-csv の交付した版)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "f4b916fd038e"
+  },
+  {
+   "id": "post_api_care_usage_plans_v1_import_linkage_csv_preview",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "postV1ImportLinkageCsvPreview",
+   "method": "POST",
+   "path": "/api/care-usage-plans/v1/import-linkage-csv/preview",
+   "summary": "他社の居宅から受け取った連携 CSV (第6表・第7表・利用者補足情報) を提供票として下見する (E2E-A25。何も書かない)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "17d8cb6537f2"
+  },
+  {
+   "id": "get_api_care_usage_plans_v1_planned_codes",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "getV1PlannedCodes",
+   "method": "GET",
+   "path": "/api/care-usage-plans/v1/planned-codes",
+   "summary": "計画のコードの引き方 (予定 → 提供票のその日 → 請求予定コード → 無し。アプリの既定値)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "提供する事業所 ID"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの番号の提供票・請求予定コード・予定から引く (請求予定コードは本人の今の番号のものがあればそれだけ)。答えの insuredNumber は渡した値のまま。本人を引けない値は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけで答え、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74p]"
+    },
+    {
+     "name": "date",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    },
+    {
+     "name": "serviceDomain",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "home-visit-care / visit-nursing / day-service など"
+    },
+    {
+     "name": "startTime",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "HH:MM"
+    },
+    {
+     "name": "endTime",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "HH:MM"
+    },
+    {
+     "name": "scheduleId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "予定 (/occurrences の ex_ で始まる追加も)"
+    },
+    {
+     "name": "serviceType",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "請求予定コードの項目を選ぶ"
+    },
+    {
+     "name": "insuranceProgram",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "81234eb6a5a7"
+  },
+  {
+   "id": "get_api_care_usage_plans_v1_provider",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "getV1Provider",
+   "method": "GET",
+   "path": "/api/care-usage-plans/v1/provider",
+   "summary": "提供する事業所から見た提供票 (その月に有効な交付した版の、その事業所の行だけ。他の事業所の行は返さない)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "提供する事業所 ID"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "YYYY-MM"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "65f99fecd83d"
+  },
+  {
+   "id": "get_api_care_usage_plans_v1_schedule_proposals",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "getV1ScheduleProposals",
+   "method": "GET",
+   "path": "/api/care-usage-plans/v1/schedule-proposals",
+   "summary": "提供票 → 事業所の予定案と指紋 (E2E-A13。予定を作る・コードを入れる・予定を終える・日付で分ける・その日だけ追加・提供票に無い)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "提供する事業所 ID"
+    },
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "YYYY-MM"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "この人だけ (無ければ事業所の全部の人)"
+    },
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "この人だけ (利用者の不変 ID。交付の知らせから開く道はこちら)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a5614b8fdb42"
+  },
+  {
+   "id": "post_api_care_usage_plans_v1_schedule_proposals_apply",
+   "ns": "app",
+   "group": "careUsagePlans",
+   "name": "postV1ScheduleProposalsApply",
+   "method": "POST",
+   "path": "/api/care-usage-plans/v1/schedule-proposals/apply",
+   "summary": "予定案の採用 (E2E-A13。下見が既定。dryRun: false で書く。予定の画面と同じ口を同じ権限で通す)",
+   "tags": [
+    "提供票"
+   ],
+   "auth": "both",
+   "scope": "care-usage-plans:read",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "52bd0bf8bbbe"
   },
   {
    "id": "post_api_chat_google",
@@ -19499,7 +21377,7 @@
    "name": "postV4",
    "method": "POST",
    "path": "/api/exports/v4",
-   "summary": "エクスポート (v4): 作成",
+   "summary": "ケアプランデータ連携 (V4) の利用者補足情報 (UPHOSOKU) を利用者ごとに作る",
    "tags": [
     "エクスポート (v4)"
    ],
@@ -20002,7 +21880,7 @@
     "事業所"
    ],
    "auth": "both",
-   "scope": "facilities:read",
+   "scope": "facilities:write",
    "params": [],
    "hasBody": true,
    "bodyRequired": false,
@@ -20011,7 +21889,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "9f4f13330284"
+   "sig": "fd30f3cdf215"
   },
   {
    "id": "get_api_facilities_facilityId_attendance",
@@ -20032,6 +21910,20 @@
      "in": "path",
      "required": true,
      "type": "string"
+    },
+    {
+     "name": "date",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "YYYY-MM-DD"
+    },
+    {
+     "name": "view",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "day で人ごとの days・旗の状態・実績の要約を足す (E2E-A16・E2E-A20b)"
     }
    ],
    "hasBody": false,
@@ -20046,7 +21938,7 @@
     "at": "2026-09-27",
     "note": "認証が必要です"
    },
-   "sig": "9d4706e8e94b"
+   "sig": "24c67d38123d"
   },
   {
    "id": "post_api_facilities_facilityId_attendance",
@@ -20113,6 +22005,133 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "e2ce9d9df896"
+  },
+  {
+   "id": "post_api_facilities_facilityId_attendance_confirm",
+   "ns": "session",
+   "group": "facilities",
+   "name": "postByFacilityIdAttendanceConfirm",
+   "method": "POST",
+   "path": "/api/facilities/{facilityId}/attendance/confirm",
+   "summary": "その日の利用の確定 (出席 → 通所の実績を確定にする)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "62fbccbd201a"
+  },
+  {
+   "id": "put_api_facilities_facilityId_attendance_day",
+   "ns": "session",
+   "group": "facilities",
+   "name": "putByFacilityIdAttendanceDay",
+   "method": "PUT",
+   "path": "/api/facilities/{facilityId}/attendance/day",
+   "summary": "出席を 1 人 1 日 1 件で書く (人 × 日の upsert)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9aeec666e984"
+  },
+  {
+   "id": "get_api_facilities_facilityId_attendance_duplicates",
+   "ns": "session",
+   "group": "facilities",
+   "name": "getByFacilityIdAttendanceDuplicates",
+   "method": "GET",
+   "path": "/api/facilities/{facilityId}/attendance/duplicates",
+   "summary": "同じ人・同じ日に重なった出欠を見比べる",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "date",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "日本時間の業務日 (YYYY-MM-DD)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "6c7567e0674e"
+  },
+  {
+   "id": "post_api_facilities_facilityId_attendance_duplicates_resolve",
+   "ns": "session",
+   "group": "facilities",
+   "name": "postByFacilityIdAttendanceDuplicatesResolve",
+   "method": "POST",
+   "path": "/api/facilities/{facilityId}/attendance/duplicates/resolve",
+   "summary": "重なった出欠の 1 件を残し、もう 1 件を履歴に残して集計から外す",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1d446b7a454c"
   },
   {
    "id": "get_api_facilities_facilityId_bath_schedule",
@@ -20435,6 +22454,36 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "5fff621cd3c5"
+  },
+  {
+   "id": "get_api_facilities_facilityId_business_diary_days",
+   "ns": "app",
+   "group": "facilities",
+   "name": "getByFacilityIdBusinessDiaryDays",
+   "method": "GET",
+   "path": "/api/facilities/{facilityId}/business-diary/days",
+   "summary": "業務日誌を期間で読む (from〜to、最大 62 日。日ごとに 1 日分の GET と同じ本文)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-modules:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c6a1453c05d9"
   },
   {
    "id": "get_api_facilities_facilityId_care_manager_links",
@@ -21601,6 +23650,108 @@
    "sig": "891c3423a190"
   },
   {
+   "id": "get_api_facilities_facilityId_staff_id_transport_attributes",
+   "ns": "app",
+   "group": "facilities",
+   "name": "getByFacilityIdStaffByIdTransportAttributes",
+   "method": "GET",
+   "path": "/api/facilities/{facilityId}/staff/{id}/transport-attributes",
+   "summary": "職員 1 人の送迎の属性 (運転できるか・車両の種類・車いすの送迎と介助・宅内介助)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-staff:transport:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e631d810d62e"
+  },
+  {
+   "id": "put_api_facilities_facilityId_staff_id_transport_attributes",
+   "ns": "app",
+   "group": "facilities",
+   "name": "putByFacilityIdStaffByIdTransportAttributes",
+   "method": "PUT",
+   "path": "/api/facilities/{facilityId}/staff/{id}/transport-attributes",
+   "summary": "職員 1 人の送迎の属性を書く (送った項目だけ。null で未設定に戻す)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-staff:transport:write",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": true,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1fc6c0b324ad"
+  },
+  {
+   "id": "post_api_facilities_facilityId_staff_import",
+   "ns": "app",
+   "group": "facilities",
+   "name": "postByFacilityIdStaffImport",
+   "method": "POST",
+   "path": "/api/facilities/{facilityId}/staff/import",
+   "summary": "職員の一括取込 (トリケアから移す職員など)。プレビュー (dryRun。既定) → 実行 (dryRun: false) の 2 段",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-staff:write",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "dcd922c024de"
+  },
+  {
    "id": "post_api_facilities_facilityId_staff_migrate_from_app_data_records",
    "ns": "app",
    "group": "facilities",
@@ -21917,6 +24068,79 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "666b37c06cbb"
+  },
+  {
+   "id": "get_api_facilities_facilityId_users_insuredNumber_service_days",
+   "ns": "app",
+   "group": "facilities",
+   "name": "getByFacilityIdUsersByInsuredNumberServiceDays",
+   "method": "GET",
+   "path": "/api/facilities/{facilityId}/users/{insuredNumber}/service-days",
+   "summary": "通所・入浴・訪問の曜日を正本 (予定) から読む",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-users:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "date",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "どの日に有効な予定から読むか (YYYY-MM-DD)。省くと今日 (日本時間)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "208d1981bf23"
+  },
+  {
+   "id": "get_api_facilities_facilityId_users_count",
+   "ns": "app",
+   "group": "facilities",
+   "name": "getByFacilityIdUsersCount",
+   "method": "GET",
+   "path": "/api/facilities/{facilityId}/users/count",
+   "summary": "事業所の利用者の人数だけ ({ count }。一覧と同じ数え方・同じ事業所の確認。閲覧の監査は残さない)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facility-users:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e8f2a12748a0"
   },
   {
    "id": "get_api_facilities_facilityId_users_export_csv",
@@ -22561,6 +24785,13 @@
      "in": "path",
      "required": true,
      "type": "string"
+    },
+    {
+     "name": "month",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "提供月 (YYYY-MM、任意)。その月の処遇改善加算の率と、どの期間の率かを足す"
     }
    ],
    "hasBody": false,
@@ -22581,7 +24812,7 @@
      "treatmentImprovementAddon"
     ]
    },
-   "sig": "4ceabe75d38e"
+   "sig": "8f143412656f"
   },
   {
    "id": "put_api_facilities_id_billing_settings",
@@ -22902,6 +25133,59 @@
    "sig": "ebf79f1a782a"
   },
   {
+   "id": "get_api_facilities_id_tricare_latest_month",
+   "ns": "session",
+   "group": "facilities",
+   "name": "getByIdTricareLatestMonth",
+   "method": "GET",
+   "path": "/api/facilities/{id}/tricare-latest-month",
+   "summary": "トリケアから移した実績の一番新しい提供月 (月を入れる所とそのサテライト。月を変えられる人のみ)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0a42f56eb366"
+  },
+  {
+   "id": "get_api_facilities_claim_start_months",
+   "ns": "session",
+   "group": "facilities",
+   "name": "getClaimStartMonths",
+   "method": "GET",
+   "path": "/api/facilities/claim-start-months",
+   "summary": "CPOS で請求を始める提供月の一覧 (事業所ごと。管理者のみ)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7535d2d5a5fb"
+  },
+  {
    "id": "get_api_facilities_export_json",
    "ns": "app",
    "group": "facilities",
@@ -22969,6 +25253,116 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "e06a7d903fe6"
+  },
+  {
+   "id": "get_api_facilities_write_scope",
+   "ns": "app",
+   "group": "facilities",
+   "name": "getWriteScope",
+   "method": "GET",
+   "path": "/api/facilities/write-scope",
+   "summary": "呼び手が設定を直す・消すことのできる事業所 (事業所設定の画面が「編集」「削除」を出す行を決める)",
+   "tags": [
+    "事業所"
+   ],
+   "auth": "both",
+   "scope": "facilities:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "8dab38e0d54b"
+  },
+  {
+   "id": "get_api_facility_addon_rates_v1",
+   "ns": "app",
+   "group": "facilityAddonRates",
+   "name": "getV1",
+   "method": "GET",
+   "path": "/api/facility-addon-rates/v1",
+   "summary": "事業所の処遇改善加算 (と同じ形の加算) の率の期間 (サテライト・サービス種類・適用期間つき)",
+   "tags": [
+    "事業所",
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "facilities:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "事業所 ID (必須)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a99c31040a1b"
+  },
+  {
+   "id": "patch_api_facility_addon_rates_v1_id",
+   "ns": "app",
+   "group": "facilityAddonRates",
+   "name": "patchV1ById",
+   "method": "PATCH",
+   "path": "/api/facility-addon-rates/v1/{id}",
+   "summary": "率の期間を無効にする / 無効を外す",
+   "tags": [
+    "事業所",
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "facilities:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "3bfadff3c4cc"
+  },
+  {
+   "id": "post_api_facility_addon_rates_v1_import_tricare",
+   "ns": "app",
+   "group": "facilityAddonRates",
+   "name": "postV1ImportTricare",
+   "method": "POST",
+   "path": "/api/facility-addon-rates/v1/import/tricare",
+   "summary": "率の期間の一括取込 (トリケアから移す。下見が既定、dryRun: false で書く)",
+   "tags": [
+    "事業所",
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "facilities:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7d989ad3435a"
   },
   {
    "id": "post_api_facility_changes_internal_run",
@@ -23395,6 +25789,100 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "57209dd8cd7f"
+  },
+  {
+   "id": "post_api_facility_link_import_v1_apply",
+   "ns": "app",
+   "group": "facilityLinkImport",
+   "name": "postV1Apply",
+   "method": "POST",
+   "path": "/api/facility-link-import/v1/apply",
+   "summary": "利用者と事業所の紐付け (利用登録) の一括取込を実行 (同じ行は 2 回目に増えない)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "b5c78b1ff679"
+  },
+  {
+   "id": "post_api_facility_link_import_v1_preview",
+   "ns": "app",
+   "group": "facilityLinkImport",
+   "name": "postV1Preview",
+   "method": "POST",
+   "path": "/api/facility-link-import/v1/preview",
+   "summary": "利用者と事業所の紐付け (利用登録) の一括取込の下見 (件数と理由だけ。書き込みなし)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0a45bea53a45"
+  },
+  {
+   "id": "post_api_facility_settings_import_v1_tricare_010",
+   "ns": "app",
+   "group": "facilitySettingsImport",
+   "name": "postV1Tricare010",
+   "method": "POST",
+   "path": "/api/facility-settings-import/v1/tricare-010",
+   "summary": "事業所の地域区分の取込 (トリケアの事業所マスタ 010。下見が既定、dryRun: false で書く)",
+   "tags": [
+    "事業所",
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "facilities:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "303def0cb5e9"
+  },
+  {
+   "id": "post_api_facility_settings_import_v1_tricare_020",
+   "ns": "app",
+   "group": "facilitySettingsImport",
+   "name": "postV1Tricare020",
+   "method": "POST",
+   "path": "/api/facility-settings-import/v1/tricare-020",
+   "summary": "処遇改善加算の率の期間の取込 (トリケアの事業所加算履歴 020。下見が既定、dryRun: false で書く)",
+   "tags": [
+    "事業所",
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "facilities:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "99ea2155e020"
   },
   {
    "id": "get_api_features",
@@ -25984,6 +28472,29 @@
    "sig": "fdc60630ad57"
   },
   {
+   "id": "post_api_life_assessments_import_tricare",
+   "ns": "app",
+   "group": "life",
+   "name": "postAssessmentsImportTricare",
+   "method": "POST",
+   "path": "/api/life/assessments/import/tricare",
+   "summary": "トリケアの LIFE 対応 CSV (ADL 維持等加算・科学的介護推進。様式 3.10 版) の評価の一括取込 (下見 → 実行。admin・全社の manager とその本人の PAT)",
+   "tags": [
+    "LIFE"
+   ],
+   "auth": "both",
+   "scope": "life:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "5e719c5d4666"
+  },
+  {
    "id": "post_api_life_barthel_draft",
    "ns": "app",
    "group": "life",
@@ -27059,6 +29570,68 @@
    "sig": "b4fb775869fb"
   },
   {
+   "id": "get_api_ltc_web_settings_facilityId_careplan_send_channel",
+   "ns": "app",
+   "group": "ltcWeb",
+   "name": "getSettingsByFacilityIdCareplanSendChannel",
+   "method": "GET",
+   "path": "/api/ltc-web/settings/{facilityId}/careplan-send-channel",
+   "summary": "事業所のケアプランの送り先 (送信フォルダ（連携クライアントで送る）／CPOS から介護WEBサービスへ直接送る) を読む",
+   "tags": [
+    "LTC Web"
+   ],
+   "auth": "both",
+   "scope": "ltc-web:settings:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "description": "CPOS の事業所 ID"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bced73d07d18"
+  },
+  {
+   "id": "put_api_ltc_web_settings_facilityId_careplan_send_channel",
+   "ns": "app",
+   "group": "ltcWeb",
+   "name": "putSettingsByFacilityIdCareplanSendChannel",
+   "method": "PUT",
+   "path": "/api/ltc-web/settings/{facilityId}/careplan-send-channel",
+   "summary": "事業所のケアプランの送り先 (送信フォルダ（連携クライアントで送る）／CPOS から介護WEBサービスへ直接送る) を切り替える",
+   "tags": [
+    "LTC Web"
+   ],
+   "auth": "both",
+   "scope": "ltc-web:settings:write",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "description": "CPOS の事業所 ID"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bbefd2b52317"
+  },
+  {
    "id": "get_api_ltc_web_settings_facilityId_health",
    "ns": "app",
    "group": "ltcWeb",
@@ -27163,6 +29736,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "3d63f6965c6c"
+  },
+  {
+   "id": "post_api_maintenance_person_name_emails",
+   "ns": "session",
+   "group": "maintenance",
+   "name": "postPersonNameEmails",
+   "method": "POST",
+   "path": "/api/maintenance/person-name-emails",
+   "summary": "保守: 記録・実績・AppData の人の名前の欄に残ったメールアドレスを職員の名前に直す (super_admin 専用・既定は下見・実行は下見の planHash が要る・応答は件数だけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "bffecfc91587"
   },
   {
    "id": "post_api_maintenance_purge_user_test_data",
@@ -27340,6 +29936,224 @@
    "sig": "a849a042d7f1"
   },
   {
+   "id": "post_api_maintenance_test_fixtures_persons",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "postTestFixturesPersons",
+   "method": "POST",
+   "path": "/api/maintenance/test-fixtures/persons",
+   "summary": "STG の試験の方: 試験の方を作る (試験の印を全部持つ方だけ。欠ければ 400、番号が使われていれば 409。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "05c612c37244"
+  },
+  {
+   "id": "get_api_maintenance_test_fixtures_persons_insuredNumber",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "getTestFixturesPersonsByInsuredNumber",
+   "method": "GET",
+   "path": "/api/maintenance/test-fixtures/persons/{insuredNumber}",
+   "summary": "STG の試験の方: 試験の方とその所属を読む (?runId=。印の無い方は 409。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "ab814f94fad3"
+  },
+  {
+   "id": "delete_api_maintenance_test_fixtures_persons_insuredNumber",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "deleteTestFixturesPersonsByInsuredNumber",
+   "method": "DELETE",
+   "path": "/api/maintenance/test-fixtures/persons/{insuredNumber}",
+   "summary": "STG の試験の方: 試験の方を所属と一緒に消す (?runId=。記録・実績などが残っていれば 409。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "f4d6b81c71ac"
+  },
+  {
+   "id": "post_api_maintenance_test_fixtures_persons_insuredNumber_facilities",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "postTestFixturesPersonsByInsuredNumberFacilities",
+   "method": "POST",
+   "path": "/api/maintenance/test-fixtures/persons/{insuredNumber}/facilities",
+   "summary": "STG の試験の方: 試験の方に所属 (事業所) を付ける (備考に [E2E:<runId>]。トークンの範囲の事業所だけ。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e533d2f12e57"
+  },
+  {
+   "id": "delete_api_maintenance_test_fixtures_persons_insuredNumber_facilities_assignmentId",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "deleteTestFixturesPersonsByInsuredNumberFacilitiesByAssignmentId",
+   "method": "DELETE",
+   "path": "/api/maintenance/test-fixtures/persons/{insuredNumber}/facilities/{assignmentId}",
+   "summary": "STG の試験の方: 試験の方の所属を外す (?runId=。その方の所属だけ。その事業所にその方の記録・出席などが残っていれば 409。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "assignmentId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "2967adb79efa"
+  },
+  {
+   "id": "post_api_maintenance_test_fixtures_purge",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "postTestFixturesPurge",
+   "method": "POST",
+   "path": "/api/maintenance/test-fixtures/purge",
+   "summary": "STG の試験の方: 片付け (既定は下見で件数だけ。apply:true で、その方の記録・出席・AppData・実績・請求候補・予定・例外日・文書を消す。印の無い方が混ざれば 409。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "af4f2f180346"
+  },
+  {
+   "id": "get_api_maintenance_test_fixtures_ready",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "getTestFixturesReady",
+   "method": "GET",
+   "path": "/api/maintenance/test-fixtures/ready",
+   "summary": "STG の試験の方: この個人トークンで口が使えるかと、扱える事業所の範囲 (書かない。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "4e2a7a31c341"
+  },
+  {
+   "id": "post_api_maintenance_test_fixtures_status",
+   "ns": "app",
+   "group": "maintenance",
+   "name": "postTestFixturesStatus",
+   "method": "POST",
+   "path": "/api/maintenance/test-fixtures/status",
+   "summary": "STG の試験の方: 試験の方ごとの所属と、記録・出席・実績・請求候補などの件数 (書かない。ステージングだけ)",
+   "tags": [
+    "保守"
+   ],
+   "auth": "both",
+   "scope": "e2e-harness:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "ef766542b040"
+  },
+  {
    "id": "get_api_mapping_profiles",
    "ns": "session",
    "group": "mappingProfiles",
@@ -27493,13 +30307,13 @@
    "scope": null,
    "params": [],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
    "hasResponseSchema": false,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "14ebf212368e"
+   "sig": "76cd6a99703f"
   },
   {
    "id": "get_api_master_users_insuredNumber",
@@ -27558,13 +30372,13 @@
     }
    ],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
    "hasResponseSchema": false,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "f1a98b44b37e"
+   "sig": "16b617602fc2"
   },
   {
    "id": "delete_api_master_users_insuredNumber",
@@ -28113,6 +30927,138 @@
    "sig": "0576f93d1b52"
   },
   {
+   "id": "get_api_master_users_insuredNumber_kouhi",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "getByInsuredNumberKouhi",
+   "method": "GET",
+   "path": "/api/master-users/{insuredNumber}/kouhi",
+   "summary": "利用者マスタ: 公費の一覧 (1 件ずつ直す口の kouhiId と、読んだときの並びの指紋 digest つき)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "52fafa0e0690"
+  },
+  {
+   "id": "post_api_master_users_insuredNumber_kouhi",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "postByInsuredNumberKouhi",
+   "method": "POST",
+   "path": "/api/master-users/{insuredNumber}/kouhi",
+   "summary": "利用者マスタ: 公費を 1 件足す (ほかの公費は変えない。読んだときの並びから変わっていれば 409)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "5e3c14707c56"
+  },
+  {
+   "id": "patch_api_master_users_insuredNumber_kouhi_kouhiId",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "patchByInsuredNumberKouhiByKouhiId",
+   "method": "PATCH",
+   "path": "/api/master-users/{insuredNumber}/kouhi/{kouhiId}",
+   "summary": "利用者マスタ: 公費を 1 件直す・閉じる (終わりの日を入れる。取込の公費の id・source は残す)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "kouhiId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9e71c8a79fe8"
+  },
+  {
+   "id": "delete_api_master_users_insuredNumber_kouhi_kouhiId",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "deleteByInsuredNumberKouhiByKouhiId",
+   "method": "DELETE",
+   "path": "/api/master-users/{insuredNumber}/kouhi/{kouhiId}",
+   "summary": "利用者マスタ: 入れ間違えた公費を 1 件消す (手で入れた公費だけ。取込の公費は 409、終わりの日を入れて閉じる)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "insuredNumber",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "kouhiId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9c45c4c9574f"
+  },
+  {
    "id": "get_api_master_users_insuredNumber_personal_record_entries",
    "ns": "session",
    "group": "masterUsers",
@@ -28425,6 +31371,29 @@
    "sig": "cd0b97417b63"
   },
   {
+   "id": "post_api_master_users_care_limit_units_history_import",
+   "ns": "app",
+   "group": "masterUsers",
+   "name": "postCareLimitUnitsHistoryImport",
+   "method": "POST",
+   "path": "/api/master-users/care-limit-units-history/import",
+   "summary": "利用者マスタ: 区分支給限度基準額の期間履歴の一括取込 (dryRun の既定は下見。admin・全社の manager と本人の PAT だけ)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "dbfb8cdf7575"
+  },
+  {
    "id": "get_api_master_users_duplicates",
    "ns": "session",
    "group": "masterUsers",
@@ -28476,6 +31445,29 @@
    "sig": "f92677ca32b1"
   },
   {
+   "id": "get_api_master_users_facility_ids",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "getFacilityIds",
+   "method": "GET",
+   "path": "/api/master-users/facility-ids",
+   "summary": "利用者マスタ: 全員分の割当の事業所 ID (一覧の「事業所」の列と絞り込み用。在籍中の行だけ。読むだけ) (facility-ids)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a718ceca526b"
+  },
+  {
    "id": "post_api_master_users_import_csv",
    "ns": "session",
    "group": "masterUsers",
@@ -28505,7 +31497,7 @@
    "name": "postImportTrikeaCsv",
    "method": "POST",
    "path": "/api/master-users/import-trikea-csv",
-   "summary": "利用者マスタ: import-trikea-csvの登録・実行 (import-trikea-csv)",
+   "summary": "利用者マスタ: トリケアトプス形式 CSV の取込 (下見 dryRun → 確認 → 取込)",
    "tags": [
     "利用者マスタ"
    ],
@@ -28528,7 +31520,7 @@
    "name": "postImportTrikeaCsvPair",
    "method": "POST",
    "path": "/api/master-users/import-trikea-csv-pair",
-   "summary": "利用者マスタ: import-trikea-csv-pairの登録・実行 (import-trikea-csv-pair)",
+   "summary": "利用者マスタ: トリケアトプスの利用者マスタCSV・介護保険マスタCSV の 2 ファイル取込 (下見 dryRun → 確認 → 取込)",
    "tags": [
     "利用者マスタ"
    ],
@@ -28543,6 +31535,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "12cd5e6d584b"
+  },
+  {
+   "id": "post_api_master_users_kouhi_import",
+   "ns": "app",
+   "group": "masterUsers",
+   "name": "postKouhiImport",
+   "method": "POST",
+   "path": "/api/master-users/kouhi-import",
+   "summary": "利用者マスタ: 公費の一括取込 (dryRun の既定は下見。その方の kouhi[] に期間つきで足す)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "ec1c9e0fde73"
   },
   {
    "id": "post_api_master_users_likely_same",
@@ -28961,6 +31976,44 @@
    "sig": "b6931409233e"
   },
   {
+   "id": "get_api_master_users_service_time_check",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "getServiceTimeCheck",
+   "method": "GET",
+   "path": "/api/master-users/service-time-check",
+   "summary": "利用者マスタ: 提供時間区分の検査の一覧 (語彙に無い区分・通所介護の曜日の区分と開始・終了の抜け。読むだけ) (service-time-check)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所で絞る"
+    },
+    {
+     "name": "includeInactive",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "'true' で無効の行も見る"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "eef115fcfc2e"
+  },
+  {
    "id": "post_api_master_users_split_names",
    "ns": "session",
    "group": "masterUsers",
@@ -29035,6 +32088,52 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "80a297a9673d"
+  },
+  {
+   "id": "post_api_master_users_trikea_active_account",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "postTrikeaActiveAccount",
+   "method": "POST",
+   "path": "/api/master-users/trikea-active-account",
+   "summary": "利用者マスタ: トリケア取込の「今使っているアカウントを決められない」方を「利用中のアカウントで取り込む」と決める・取り消す (trikea-active-account)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "50f2c8c1f2f8"
+  },
+  {
+   "id": "post_api_master_users_trikea_same_person",
+   "ns": "session",
+   "group": "masterUsers",
+   "name": "postTrikeaSamePerson",
+   "method": "POST",
+   "path": "/api/master-users/trikea-same-person",
+   "summary": "利用者マスタ: トリケア取込の二重登録らしい方を「同じ方」「別の方」と決める (trikea-same-person)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e4baf4e63999"
   },
   {
    "id": "get_api_master_users_unresolved_refs",
@@ -29259,6 +32358,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "a8615516d451"
+  },
+  {
+   "id": "get_api_migration_jobs_v1_careplan_facility_backfill_dry_run",
+   "ns": "app",
+   "group": "migrationJobs",
+   "name": "getV1CareplanFacilityBackfillDryRun",
+   "method": "GET",
+   "path": "/api/migration-jobs/v1/careplan-facility-backfill/dry-run",
+   "summary": "事業所の無いケアプランを数える (件数と事業所ごとの内訳だけ。書き込みなし)",
+   "tags": [
+    "移行ジョブ"
+   ],
+   "auth": "both",
+   "scope": "migration-jobs:write",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "edc4889494be"
   },
   {
    "id": "get_api_migration_jobs_v1_kinds",
@@ -29637,6 +32759,142 @@
    "sig": "5794cb72cc17"
   },
   {
+   "id": "get_api_operational_records",
+   "ns": "app",
+   "group": "operationalRecords",
+   "name": "get",
+   "method": "GET",
+   "path": "/api/operational-records",
+   "summary": "運営の記録の一覧 (facilityId / kind / status / from / to)。苦情は管理者・管理職にだけ含める",
+   "tags": [
+    "運営の記録"
+   ],
+   "auth": "both",
+   "scope": "operational-records:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1b820fb94309"
+  },
+  {
+   "id": "post_api_operational_records",
+   "ns": "app",
+   "group": "operationalRecords",
+   "name": "post",
+   "method": "POST",
+   "path": "/api/operational-records",
+   "summary": "運営の記録を作る (新規は 201。同じ呼び手が 5 秒以内に同じ内容を再送すると 200 で同じ記録を返す)",
+   "tags": [
+    "運営の記録"
+   ],
+   "auth": "both",
+   "scope": "operational-records:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7a2d38254439"
+  },
+  {
+   "id": "get_api_operational_records_id",
+   "ns": "app",
+   "group": "operationalRecords",
+   "name": "getById",
+   "method": "GET",
+   "path": "/api/operational-records/{id}",
+   "summary": "運営の記録を 1 件",
+   "tags": [
+    "運営の記録"
+   ],
+   "auth": "both",
+   "scope": "operational-records:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e6896c82cae2"
+  },
+  {
+   "id": "put_api_operational_records_id",
+   "ns": "app",
+   "group": "operationalRecords",
+   "name": "putById",
+   "method": "PUT",
+   "path": "/api/operational-records/{id}",
+   "summary": "運営の記録を直す (expectedUpdatedAt 必須。省略した場合や古い場合は 409)",
+   "tags": [
+    "運営の記録"
+   ],
+   "auth": "both",
+   "scope": "operational-records:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "3fa5cbd07e89"
+  },
+  {
+   "id": "delete_api_operational_records_id",
+   "ns": "app",
+   "group": "operationalRecords",
+   "name": "deleteById",
+   "method": "DELETE",
+   "path": "/api/operational-records/{id}",
+   "summary": "運営の記録を消す (soft delete)",
+   "tags": [
+    "運営の記録"
+   ],
+   "auth": "both",
+   "scope": "operational-records:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "415b6434ac06"
+  },
+  {
    "id": "get_api_operations_ai_status",
    "ns": "session",
    "group": "operations",
@@ -29993,6 +33251,29 @@
    "sig": "523ce1fdf9bb"
   },
   {
+   "id": "post_api_phone_lookup",
+   "ns": "session",
+   "group": "phoneLookup",
+   "name": "post",
+   "method": "POST",
+   "path": "/api/phone-lookup",
+   "summary": "電話番号で探す (着信の番号が誰かを、登録された番号から候補の一覧で返す)",
+   "tags": [
+    "利用者マスタ"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "affa5e24a4ed"
+  },
+  {
    "id": "get_api_platform_apps",
    "ns": "app",
    "group": "platform",
@@ -30105,6 +33386,82 @@
    "fakeBody": false,
    "mcp": "benefits_summary",
    "sig": "2dd1459e44b1"
+  },
+  {
+   "id": "post_api_platform_billing_source_snapshots",
+   "ns": "app",
+   "group": "platform",
+   "name": "postBillingSourceSnapshots",
+   "method": "POST",
+   "path": "/api/platform/billing-source-snapshots",
+   "summary": "請求の元データを凍結する",
+   "tags": [
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:read",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9f5e6d1a6815"
+  },
+  {
+   "id": "get_api_platform_billing_source_snapshots_id",
+   "ns": "app",
+   "group": "platform",
+   "name": "getBillingSourceSnapshotsById",
+   "method": "GET",
+   "path": "/api/platform/billing-source-snapshots/{id}",
+   "summary": "凍結した請求の元データを読み直す",
+   "tags": [
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "120940220b89"
+  },
+  {
+   "id": "post_api_platform_billing_source_snapshots_preview",
+   "ns": "app",
+   "group": "platform",
+   "name": "postBillingSourceSnapshotsPreview",
+   "method": "POST",
+   "path": "/api/platform/billing-source-snapshots/preview",
+   "summary": "請求の元データを集める (下見。保存しない)",
+   "tags": [
+    "請求"
+   ],
+   "auth": "both",
+   "scope": "care-service-actuals:read",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c6b30469fe77"
   },
   {
    "id": "get_api_platform_bootstrap",
@@ -30797,7 +34154,7 @@
     "Platform: 事業所"
    ],
    "auth": "both",
-   "scope": null,
+   "scope": "facility-users:read",
    "params": [
     {
      "name": "facilityId",
@@ -30846,7 +34203,7 @@
      ]
     }
    },
-   "sig": "94629a084fb8"
+   "sig": "87db22466a33"
   },
   {
    "id": "get_api_platform_facilities_id",
@@ -31205,6 +34562,44 @@
    "sig": "9d61620c4d5c"
   },
   {
+   "id": "get_api_platform_facility_staff_transport_attributes",
+   "ns": "app",
+   "group": "platform",
+   "name": "getFacilityStaffTransportAttributes",
+   "method": "GET",
+   "path": "/api/platform/facility-staff/transport-attributes",
+   "summary": "事業所の職員の送迎の属性の一覧 (運転できるか・車両の種類・車いすの送迎と介助・宅内介助)",
+   "tags": [
+    "Platform: 事業所スタッフ"
+   ],
+   "auth": "both",
+   "scope": "facility-staff:transport:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "事業所 ID"
+    },
+    {
+     "name": "activeOnly",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "在籍中だけ"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "43f4be655b13"
+  },
+  {
    "id": "get_api_platform_facility_users",
    "ns": "app",
    "group": "platform",
@@ -31544,6 +34939,13 @@
      "description": "各利用者の所属事業所 (facilityIds) も返す"
     },
     {
+     "name": "withPending",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true のとき、careLevelHistory に認定の申請中の期間 (status: provisional、要介護度は空) も足す (請求アプリ。E2E-B24)"
+    },
+    {
      "name": "careManagerUserId",
      "in": "query",
      "required": false,
@@ -31575,7 +34977,7 @@
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": true,
    "fakeBody": false,
    "mcp": "master_users_list",
@@ -31612,7 +35014,7 @@
      "updatedAt"
     ]
    },
-   "sig": "d98efbbbfe68"
+   "sig": "f0e52e6300f6"
   },
   {
    "id": "get_api_platform_master_users_insuredNumber",
@@ -31621,7 +35023,7 @@
    "name": "getMasterUsersByInsuredNumber",
    "method": "GET",
    "path": "/api/platform/master-users/{insuredNumber}",
-   "summary": "利用者マスタを 1 件",
+   "summary": "利用者マスタを 1 件 (統合でこの方に吸収された方の不変 ID の一覧 mergedMasterUserIds つき。無ければ空の配列。一覧が全部でないとき (読めなかった・別名の保存先がつながっていない・30 件で切った) は mergedMasterUserIdsIncomplete: true)",
    "tags": [
     "Platform: 利用者マスタ"
    ],
@@ -31634,12 +35036,19 @@
      "required": true,
      "type": "string",
      "description": "被保険者番号"
+    },
+    {
+     "name": "withPending",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true のとき、careLevelHistory に認定の申請中の期間 (status: provisional) も足す"
     }
    ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": true,
    "fakeBody": false,
    "mcp": "master_user_get",
@@ -31684,7 +35093,7 @@
      ]
     }
    },
-   "sig": "0f4448bd02e9"
+   "sig": "19bd504c2848"
   },
   {
    "id": "get_api_platform_master_users_insuredNumber_face_sheet",
@@ -32944,6 +36353,67 @@
    "sig": "dd5b9a12f086"
   },
   {
+   "id": "post_api_progress_notes_import_vendor_export",
+   "ns": "app",
+   "group": "progressNotes",
+   "name": "postImportVendorExport",
+   "method": "POST",
+   "path": "/api/progress-notes/import-vendor-export",
+   "summary": "トリケアから移す経過記録 (支援経過) を、プレビュー → 実行の 2 段で受ける (CPOS-G32b)",
+   "tags": [
+    "経過記録"
+   ],
+   "auth": "both",
+   "scope": "progress-notes:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "8b23e3b36cfb"
+  },
+  {
+   "id": "get_api_progress_notes_latest_by_person",
+   "ns": "app",
+   "group": "progressNotes",
+   "name": "getLatestByPerson",
+   "method": "GET",
+   "path": "/api/progress-notes/latest-by-person",
+   "summary": "利用者ごとの、いちばん新しい支援経過の日付だけ (1 回 100 人まで)",
+   "tags": [
+    "経過記録"
+   ],
+   "auth": "both",
+   "scope": "progress-notes:read",
+   "params": [
+    {
+     "name": "masterUserIds",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "必須。利用者の ID (mu_* だけ。番号などは 400 invalid-master-user-ids)。カンマ区切りか繰り返し。重複は 1 つ。1 回に 100 人まで (超えたら 400 too-many-master-user-ids)"
+    },
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 ID (X-Cpos-Facility-Id ヘッダでも可)。admin 以外のログインは必須"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "6a40f686240a"
+  },
+  {
    "id": "get_api_prompts",
    "ns": "session",
    "group": "prompts",
@@ -33691,6 +37161,330 @@
    "sig": "6bedfb5d6011"
   },
   {
+   "id": "get_api_provision_v2_plans",
+   "ns": "app",
+   "group": "provision",
+   "name": "getV2Plans",
+   "method": "GET",
+   "path": "/api/provision/v2/plans",
+   "summary": "居宅から見た給付管理 v2 の一覧 (その事業所の系列の全部の版。current=true で今の版だけ)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:read",
+   "params": [
+    {
+     "name": "creatorFacilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "居宅の事業所 ID"
+    },
+    {
+     "name": "month",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "対象月 YYYY-MM"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (版は番号ごとの系列のまま。並び・current=true の選び方は今までどおり。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    },
+    {
+     "name": "current",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "'true' で系列の今の版 (confirmed・submitted・returned のいちばん後) だけ"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "882bcddffcff"
+  },
+  {
+   "id": "post_api_provision_v2_plans",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2Plans",
+   "method": "POST",
+   "path": "/api/provision/v2/plans",
+   "summary": "給付管理 v2 の下書きを作る (作った居宅 × 保険者 × 利用者 × 対象月で 1 つの系列。系列に版があれば 409)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "c9d390a184bd"
+  },
+  {
+   "id": "get_api_provision_v2_plans_id",
+   "ns": "app",
+   "group": "provision",
+   "name": "getV2PlansById",
+   "method": "GET",
+   "path": "/api/provision/v2/plans/{id}",
+   "summary": "給付管理 v2 の 1 件 (系列の居宅だけ。ほかは 404)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "2c19222b7569"
+  },
+  {
+   "id": "put_api_provision_v2_plans_id",
+   "ns": "app",
+   "group": "provision",
+   "name": "putV2PlansById",
+   "method": "PUT",
+   "path": "/api/provision/v2/plans/{id}",
+   "summary": "給付管理 v2 の下書きを書き直す (expectedDigest が要る。確定した版は 409 not-draft、取消の下書きは 409 cancel-draft、捨てた下書きは 409 discarded)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "description": "版の id (pmp_…_rN)"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "73e42721a23c"
+  },
+  {
+   "id": "post_api_provision_v2_plans_id_confirm",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2PlansByIdConfirm",
+   "method": "POST",
+   "path": "/api/provision/v2/plans/{id}/confirm",
+   "summary": "給付管理 v2 を確定する (変えられない。今の版は superseded。作成区分を決める)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "8dc742405350"
+  },
+  {
+   "id": "post_api_provision_v2_plans_id_discard",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2PlansByIdDiscard",
+   "method": "POST",
+   "path": "/api/provision/v2/plans/{id}/discard",
+   "summary": "給付管理 v2 の下書きを捨てる (取消・直し・最初の版の下書き。理由必須。消さずに discarded で残す。E2E-B01c)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0e98f1ef37fc"
+  },
+  {
+   "id": "post_api_provision_v2_plans_id_mark_submitted",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2PlansByIdMarkSubmitted",
+   "method": "POST",
+   "path": "/api/provision/v2/plans/{id}/mark-submitted",
+   "summary": "給付管理 v2 に「国保連へ出した」の印を付ける (請求アプリ。E2E-B19)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:submit",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "6bee5d39054b"
+  },
+  {
+   "id": "post_api_provision_v2_plans_id_revise",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2PlansByIdRevise",
+   "method": "POST",
+   "path": "/api/provision/v2/plans/{id}/revise",
+   "summary": "給付管理 v2 を直す (今の版から次の版の下書き。出す前は作成区分 1、出した後は 2、cancel: true は取消 3)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "3b7e023a9b3c"
+  },
+  {
+   "id": "post_api_provision_v2_plans_id_withdraw",
+   "ns": "app",
+   "group": "provision",
+   "name": "postV2PlansByIdWithdraw",
+   "method": "POST",
+   "path": "/api/provision/v2/plans/{id}/withdraw",
+   "summary": "給付管理 v2 の出していない今の確定版を取り下げる (理由必須・職員は admin・manager だけ。置き換えていた前の版を今の版に戻す)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "e3134b7c6920"
+  },
+  {
+   "id": "get_api_provision_v2_rows",
+   "ns": "app",
+   "group": "provision",
+   "name": "getV2Rows",
+   "method": "GET",
+   "path": "/api/provision/v2/rows",
+   "summary": "サービス事業所から見た給付管理の行 (今の版の、その事業所番号の行だけ。ほかの事業所の行・下書きは返さない)",
+   "tags": [
+    "給付管理"
+   ],
+   "auth": "both",
+   "scope": "provision:read",
+   "params": [
+    {
+     "name": "providerNumber",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "サービス事業所番号 10 桁"
+    },
+    {
+     "name": "month",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "対象月 YYYY-MM"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "169bec7509af"
+  },
+  {
    "id": "get_api_qualified_persons_v1",
    "ns": "session",
    "group": "qualifiedPersons",
@@ -34003,6 +37797,29 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "00fb28f92af7"
+  },
+  {
+   "id": "post_api_record_app_day_service_absence",
+   "ns": "app",
+   "group": "recordApp",
+   "name": "postDayServiceAbsence",
+   "method": "POST",
+   "path": "/api/record-app/day-service/absence",
+   "summary": "休みを出席に書く (業務日誌の「休み」)",
+   "tags": [
+    "記録アプリ facade"
+   ],
+   "auth": "both",
+   "scope": "care-records:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "2d345e6a447a"
   },
   {
    "id": "post_api_record_app_day_service_arrival_vitals",
@@ -34440,7 +38257,7 @@
      "in": "query",
      "required": false,
      "type": "integer",
-     "description": "返却件数 (既定200)"
+     "description": "返却件数 (既定200)。paginated=true / cursor のときは 1 ページの件数で 1〜500 の整数 (違えば 400)"
     },
     {
      "name": "includeVoided",
@@ -34448,6 +38265,20 @@
      "required": false,
      "type": "boolean",
      "description": "true で取消済み (recordStatus='voided') も返す (取消の取り消しの入口)。既定は落とす"
+    },
+    {
+     "name": "paginated",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true で続きを読む初めのページ (応答に nextCursor を足す)。cursor も paginated も無い呼び出しは今までどおり (nextCursor を返さない)。並びは新しい日付の順 (同じ日付は時刻の新しい順、同じ時刻は id の降順。旧シートの行は行の印)。旧シートを読む移行中の事業所は cursor の無い一覧と同じ読み方 (期間があれば旧シートを含めて 1 回で読み、無ければ読まない)。未分類の一覧 (isUnclassified=true) とは併せて使えない (400)"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "前のページの nextCursor (封じた文字列。中身は読めない)。同じ条件 (事業所・本人・期間・絞り込み・取消済みの扱い) でだけ使える (違えば・壊れていれば 400 INVALID_CURSOR)。件数 (limit) はページごとに変えてよい。件数が limit より少なくても nextCursor があれば続きがあり、null なら終わり"
     },
     {
      "name": "isUnclassified",
@@ -34464,7 +38295,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "bf9f8bbed11b"
+   "sig": "c79f2129f274"
   },
   {
    "id": "post_api_record_app_records",
@@ -34488,6 +38319,64 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "6797df6089a2"
+  },
+  {
+   "id": "get_api_record_app_records_id",
+   "ns": "app",
+   "group": "recordApp",
+   "name": "getRecordsById",
+   "method": "GET",
+   "path": "/api/record-app/records/{id}",
+   "summary": "記録を 1 件だけ読む (= GET /api/care-records/v1/records/:id。確かめは一覧と同じ)",
+   "tags": [
+    "記録アプリ facade"
+   ],
+   "auth": "both",
+   "scope": "care-records:read",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "事業所 (X-Cpos-Facility-Id ヘッダ可)。無ければ 400"
+    },
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "本人の不変 ID (mu_*)。付けると本人の記録でなければ 404 (一覧と同じ)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "現番号・旧番号・仮番号。付けると一覧と同じ本人の確かめ"
+    },
+    {
+     "name": "includeVoided",
+     "in": "query",
+     "required": false,
+     "type": "boolean",
+     "description": "true で取消済みも読む (一覧と同じ)"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "d912d26e6ae0"
   },
   {
    "id": "put_api_record_app_records_id",
@@ -36031,17 +39920,17 @@
   },
   {
    "id": "post_api_records_pipeline_ask",
-   "ns": "session",
+   "ns": "app",
    "group": "recordsPipeline",
    "name": "postAsk",
    "method": "POST",
    "path": "/api/records-pipeline/ask",
-   "summary": "記録に AI で質問する (パイプライン)",
+   "summary": "記録について AI に質問する",
    "tags": [
     "記録パイプライン"
    ],
-   "auth": "session",
-   "scope": null,
+   "auth": "both",
+   "scope": "care-records:ask-ai",
    "params": [],
    "hasBody": true,
    "bodyRequired": false,
@@ -36050,21 +39939,21 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "5f59e4ca7971"
+   "sig": "7ba40088708c"
   },
   {
    "id": "post_api_records_pipeline_handover_preview",
-   "ns": "session",
+   "ns": "app",
    "group": "recordsPipeline",
    "name": "postHandoverPreview",
    "method": "POST",
    "path": "/api/records-pipeline/handover/preview",
-   "summary": "申し送りの生成プレビュー",
+   "summary": "申し送りを組み立てて見る (書き出さない)",
    "tags": [
     "記録パイプライン"
    ],
-   "auth": "session",
-   "scope": null,
+   "auth": "both",
+   "scope": "care-records:read",
    "params": [],
    "hasBody": true,
    "bodyRequired": false,
@@ -36073,21 +39962,21 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "e1b99d97a2f9"
+   "sig": "d8ec82aeb7c7"
   },
   {
    "id": "post_api_records_pipeline_handover_write",
-   "ns": "session",
+   "ns": "app",
    "group": "recordsPipeline",
    "name": "postHandoverWrite",
    "method": "POST",
    "path": "/api/records-pipeline/handover/write",
-   "summary": "申し送りを生成して書き込む",
+   "summary": "申し送りを組み立てて書き出す",
    "tags": [
     "記録パイプライン"
    ],
-   "auth": "session",
-   "scope": null,
+   "auth": "both",
+   "scope": "care-records:write",
    "params": [],
    "hasBody": true,
    "bodyRequired": false,
@@ -36096,21 +39985,21 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "e343c6e64933"
+   "sig": "2843bc174dd5"
   },
   {
    "id": "post_api_records_pipeline_process",
-   "ns": "session",
+   "ns": "app",
    "group": "recordsPipeline",
    "name": "postProcess",
    "method": "POST",
    "path": "/api/records-pipeline/process",
-   "summary": "記録入力をパイプラインに流す POST /process body: { facilityId, rawText, specifiedUserName?, recordTypes?, skipAi?, visitData? }",
+   "summary": "記録の入力を取りまとめて保存する",
    "tags": [
     "記録パイプライン"
    ],
-   "auth": "session",
-   "scope": null,
+   "auth": "both",
+   "scope": "care-records:write",
    "params": [],
    "hasBody": true,
    "bodyRequired": false,
@@ -36119,7 +40008,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "aabd90c02379"
+   "sig": "4b3507f78b49"
   },
   {
    "id": "patch_api_records_recordId",
@@ -40617,7 +44506,7 @@
    "name": "postV1",
    "method": "POST",
    "path": "/api/service-code-master/v1",
-   "summary": "サービスコードマスタを登録",
+   "summary": "サービスコードマスタを登録 (読むだけにしたため断る)",
    "tags": [
     "サービスコードマスタ"
    ],
@@ -40675,7 +44564,7 @@
    "name": "putV1ById",
    "method": "PUT",
    "path": "/api/service-code-master/v1/{id}",
-   "summary": "サービスコードマスタを更新",
+   "summary": "サービスコードマスタを更新 (読むだけにしたため断る)",
    "tags": [
     "サービスコードマスタ"
    ],
@@ -40705,7 +44594,7 @@
    "name": "deleteV1ById",
    "method": "DELETE",
    "path": "/api/service-code-master/v1/{id}",
-   "summary": "サービスコードマスタを削除 (管理操作)",
+   "summary": "サービスコードマスタを削除 (読むだけにしたため断る)",
    "tags": [
     "サービスコードマスタ"
    ],
@@ -40735,7 +44624,7 @@
    "name": "postV1Import",
    "method": "POST",
    "path": "/api/service-code-master/v1/import",
-   "summary": "Bulk import (admin only). Body: { items: ServiceCodeMasterEntry[] }",
+   "summary": "サービスコードマスタの一括投入 (読むだけにしたため断る)",
    "tags": [
     "サービスコードマスタ"
    ],
@@ -40996,17 +44885,18 @@
      "name": "id",
      "in": "path",
      "required": true,
-     "type": "string"
+     "type": "string",
+     "description": "計画 ID"
     }
    ],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": true,
    "fakeBody": true,
    "mcp": null,
-   "sig": "586cac5527cf"
+   "sig": "b5f0261adbd7"
   },
   {
    "id": "post_api_shifts_plans_id_finalize",
@@ -42955,6 +46845,29 @@
    "sig": "8566117d0489"
   },
   {
+   "id": "post_api_telemetry_screen_timing",
+   "ns": "session",
+   "group": "telemetry",
+   "name": "postScreenTiming",
+   "method": "POST",
+   "path": "/api/telemetry/screen-timing",
+   "summary": "画面完了までの所要時間を送る (管理画面が自動で送る。経路・種類・所要時間・API の数だけ)",
+   "tags": [
+    "計測"
+   ],
+   "auth": "session",
+   "scope": null,
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "dedd4fe2437e"
+  },
+  {
    "id": "get_api_test_apps",
    "ns": "session",
    "group": "test",
@@ -44637,7 +48550,7 @@
    "name": "putPlansByIdStops",
    "method": "PUT",
    "path": "/api/transport/plans/{id}/stops",
-   "summary": "停車をまとめて置換 + summary 更新。body: { stops, trips?, facilityIds? } trips は便メタ (出発/到着時刻)、facilityIds は共同配送の参加事業所の更新。",
+   "summary": "停車をまとめて置換 + summary 更新。body: { stops, trips?, facilityIds?, expectedVersionNo? } trips は便メタ (出発/到着時刻)、facilityIds は共同配送の参加事業所の更新。",
    "tags": [
     "送迎"
    ],
@@ -44738,6 +48651,44 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "14f72407e2f0"
+  },
+  {
+   "id": "get_api_transport_plans_canonical",
+   "ns": "app",
+   "group": "transport",
+   "name": "getPlansCanonical",
+   "method": "GET",
+   "path": "/api/transport/plans/canonical",
+   "summary": "事業所 × 日の正計画を 1 つ返す (CPOS-G50-3)",
+   "tags": [
+    "送迎"
+   ],
+   "auth": "both",
+   "scope": "transport:read",
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "事業所 ID (facilities_list で確認)。X-Cpos-Facility-Id でもよい"
+    },
+    {
+     "name": "serviceDate",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "対象日 YYYY-MM-DD"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": true,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0bb0d442851d"
   },
   {
    "id": "get_api_transport_vehicles",
@@ -45450,6 +49401,98 @@
    "sig": "ba3384ad159f"
   },
   {
+   "id": "get_api_user_id_maintenance_v1_appdata_owner_backfill",
+   "ns": "app",
+   "group": "userIdMaintenance",
+   "name": "getV1AppdataOwnerBackfill",
+   "method": "GET",
+   "path": "/api/user-id-maintenance/v1/appdata-owner-backfill",
+   "summary": "番号の付け替えが無く、今その番号を持つ方に確かに結び付く AppData の行に、その方の不変 ID を書き足す予定を下見する (書く件数 eligible、書かない理由ごとの件数 excluded と要確認の合計 needsReview、アプリ・resource ごとの件数、事業所ごとの件数、対象の人数、止める理由の件数 stop と stopped・stopReason、1 回に書く上限 maxWritesPerRun、実行に渡す planDigest、見分けられない場合の説明 limitation。facilityId で 1 事業所に絞れる。氏名・番号・不変 ID・行の id は返さない。書き込みなし)",
+   "tags": [
+    "利用者 ID の整備"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "cc2060d8b430"
+  },
+  {
+   "id": "post_api_user_id_maintenance_v1_appdata_owner_backfill",
+   "ns": "app",
+   "group": "userIdMaintenance",
+   "name": "postV1AppdataOwnerBackfill",
+   "method": "POST",
+   "path": "/api/user-id-maintenance/v1/appdata-owner-backfill",
+   "summary": "下見の planDigest を付けて、AppData の行への不変 ID の書き足しを実行する ({ confirm: true, planDigest, facilityId? })。計画が下見と違えば 409。範囲に other-known-holder か same-name-person があれば 409 (code: stop-condition) で何も書かない。書く直前に行を読み直し、不変 ID が既にある・番号が変わった行は書かない (更新日時は変えない)。1 回に書くのは上限まで (remaining が残れば nextPlanDigest で続ける)。件数だけ返し、監査にも件数だけ残す",
+   "tags": [
+    "利用者 ID の整備"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "d95a9fa16c45"
+  },
+  {
+   "id": "get_api_user_id_maintenance_v1_appdata_owner_check",
+   "ns": "app",
+   "group": "userIdMaintenance",
+   "name": "getV1AppdataOwnerCheck",
+   "method": "GET",
+   "path": "/api/user-id-maintenance/v1/appdata-owner-check",
+   "summary": "AppData の行 (全アプリ・全 resource) を、不変 ID (mu) のある行・無い行に分けてアプリ・resource ごとに数える。mu の無い行は、書き足せる件数 eligible と、書かない理由ごとの件数 excluded (番号が別の方に付け直された行 created-before-holder など行の持ち主の決まりの理由、previous-key、other-known-holder・same-name-person・holder-without-id-or-time、今の方の前の番号の別名より前の行 before-holder-key-event、app-data-native・vns-legacy-only) に分ける。mu のある行は決まりでどう結び付くか (withMasterUserIdBy)。件数とアプリ・resource の名前だけで、氏名・番号・不変 ID・行の id は返さない。書き込みなし",
+   "tags": [
+    "利用者 ID の整備"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "b255d8e17331"
+  },
+  {
+   "id": "get_api_user_id_maintenance_v1_other_kinds_owner_check",
+   "ns": "app",
+   "group": "userIdMaintenance",
+   "name": "getV1OtherKindsOwnerCheck",
+   "method": "GET",
+   "path": "/api/user-id-maintenance/v1/other-kinds-owner-check",
+   "summary": "割当・事業所別項目のほかの種類の行 (保存済みケアプラン storedCarePlans・書類 careDocuments・介護記録 careRecords・支援経過 progressNotes・ケアプラン連携 CSV の月の記録 exchangeRecords) が、被保険者番号だけで本人に結び付くかを、行の持ち主の決まりに当てて種類ごとに数える (cpos#550)。区分は (a) 番号は今の方だが別の方の不変 ID が付いている otherPersonsMu、(b) 不変 ID が無く、番号を今持つ方がその番号を持てた時刻より前に作られている createdBeforeHolder (そのうち、その番号を前に使っていた方に決まりで結ぶ件数 createdBeforeHolderTiedToEarlierUser)、(c) 決まらない undetermined (理由ごと undeterminedBy)。統合で消えた不変 ID (mergedMasterUserIds) は本人として数える。番号でもだれにも結び付かない行は区分の外 unmatched。事業所ごとの件数 facilities (区分に入る行のある事業所だけ)。kind で 1 つの種類に、facilityId で 1 つの事業所に絞れる (保存済みケアプランには事業所が無いので、事業所で絞ると数えない)。数えられなかった種類は counted: false と理由 (not-wired・read-failed・no-facility-on-rows)。件数と事業所 id だけで、氏名・番号・不変 ID・行の id は返さない。書き込みなし",
+   "tags": [
+    "利用者 ID の整備"
+   ],
+   "auth": "both",
+   "scope": "master-users:write",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "7b4ac3a2090d"
+  },
+  {
    "id": "get_api_user_id_maintenance_v1_repair_people",
    "ns": "app",
    "group": "userIdMaintenance",
@@ -45880,7 +49923,58 @@
    ],
    "auth": "both",
    "scope": "visit-checkins:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (並び・件数の上限 limit は束ねてから当てる。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    },
+    {
+     "name": "staffId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "scheduleId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "kind",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "description": "既定 200"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -45915,7 +50009,7 @@
      ]
     }
    },
-   "sig": "85b397c9f331"
+   "sig": "78214d8aaa07"
   },
   {
    "id": "post_api_visit_checkins",
@@ -45941,17 +50035,48 @@
    "sig": "a39a4bebface"
   },
   {
+   "id": "patch_api_visit_checkins_id",
+   "ns": "app",
+   "group": "visitCheckins",
+   "name": "patchById",
+   "method": "PATCH",
+   "path": "/api/visit-checkins/{id}",
+   "summary": "訪問チェックインに、保存した後で位置だけを足す",
+   "tags": [
+    "訪問チェックイン"
+   ],
+   "auth": "both",
+   "scope": "visit-checkins:write",
+   "params": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "description": "訪問チェックインの id (vci_*)"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": true,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0cf04d11b508"
+  },
+  {
    "id": "get_api_visit_checkins_orphans",
-   "ns": "session",
+   "ns": "app",
    "group": "visitCheckins",
    "name": "getOrphans",
    "method": "GET",
    "path": "/api/visit-checkins/orphans",
-   "summary": "訪問チェックイン: orphansの取得 (orphans)",
+   "summary": "利用者を引けなくなった訪問の証跡を、番号ごとに一覧 (記録から辿った本人の手掛かりつき)",
    "tags": [
     "訪問チェックイン"
    ],
-   "auth": "session",
+   "auth": "both",
    "scope": "visit-checkins:read",
    "params": [],
    "hasBody": false,
@@ -46040,11 +50165,38 @@
    ],
    "auth": "both",
    "scope": "care-claim-candidates:read",
-   "params": [],
+   "params": [
+    {
+     "name": "facilityId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す (並びは指示の期間の始まりの新しい順。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    },
+    {
+     "name": "instructionType",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "activeOn",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "YYYY-MM-DD。その日に有効な指示書だけ"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
@@ -46071,7 +50223,7 @@
      ]
     }
    },
-   "sig": "f176a101695c"
+   "sig": "6e9ac0a429d2"
   },
   {
    "id": "post_api_visit_nursing_instructions_v1",
@@ -46088,13 +50240,13 @@
    "scope": "care-claim-candidates:write",
    "params": [],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "384da9764f3d"
+   "sig": "ef5d87ed22af"
   },
   {
    "id": "put_api_visit_nursing_instructions_v1_id",
@@ -46118,13 +50270,13 @@
     }
    ],
    "hasBody": true,
-   "bodyRequired": false,
+   "bodyRequired": true,
    "facilityRequired": false,
-   "hasResponseSchema": false,
+   "hasResponseSchema": true,
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "1e81e0e09e40"
+   "sig": "661668e179de"
   },
   {
    "id": "delete_api_visit_nursing_instructions_v1_id",
@@ -46808,7 +50960,7 @@
    "name": "postProductsImport",
    "method": "POST",
    "path": "/api/welfare-equipment/products/import",
-   "summary": "自社の価格表・商品マスターを一括取込 (Excel 貼り付け / CSV。TAIS コード優先で突合)",
+   "summary": "自社の価格表・商品マスターを一括取込 (Excel 貼り付け / CSV。TAIS コード優先で突合。任意の列「単位数」は 0 以上の整数で、合わない行は理由つきで断る)",
    "tags": [
     "福祉用具"
    ],
@@ -46913,7 +51065,22 @@
    ],
    "auth": "both",
    "scope": "welfare-equipment:read",
-   "params": [],
+   "params": [
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "本人で絞る (付けたときは insuredNumber も今までどおり一致する行だけ)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "masterUserId を付けないとき、1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す の評価を返す (前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -46921,7 +51088,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "5d831ff15617"
+   "sig": "10795003d069"
   },
   {
    "id": "get_api_welfare_equipment_v2_assessments_documentId",
@@ -47000,6 +51167,29 @@
    "sig": "9848b8725196"
   },
   {
+   "id": "post_api_welfare_equipment_v2_assets",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2Assets",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/assets",
+   "summary": "福祉用具 v2: 個体の登録 (在庫で作り入庫の動きを残す。同じ商品の同じ製造番号は 409、商品マスタに無い商品は 422。STG-CPS14)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:stock-manage",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "589bb7439eec"
+  },
+  {
    "id": "get_api_welfare_equipment_v2_assets_assetId_movements",
    "ns": "app",
    "group": "welfareEquipment",
@@ -47036,7 +51226,7 @@
    "name": "postV2AssetsByAssetIdMovements",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/assets/{assetId}/movements",
-   "summary": "福祉用具 v2: 個体の移動記録 (回収は点検待ちへ。点検待ちのまま出荷しない)",
+   "summary": "福祉用具 v2: 個体の移動記録 (回収は点検待ちへ。点検待ちのまま出荷しない。点検待ちの解除・破損・廃棄・引当・訂正 (紛失) で個体の状態を変える)",
    "tags": [
     "福祉用具"
    ],
@@ -47182,6 +51372,142 @@
    "sig": "3ea1e6c658b1"
   },
   {
+   "id": "get_api_welfare_equipment_v2_billing_policies",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2BillingPolicies",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/billing-policies",
+   "summary": "福祉用具 v2: 課金ルールの一覧 (その事業所と法人共通) (E2E-A18)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:read",
+   "params": [],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "79e300d0719d"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_billing_policies",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2BillingPolicies",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/billing-policies",
+   "summary": "福祉用具 v2: 課金ルールを作る (未確認。月途中の開始・終了・交換・休止と端数処理は既定値なしで必須。同じ範囲で期間・適用の重なるルールと保険者番号で限ったルールは 422。重なりの 422 billing_policy_overlap の文に内部の id を入れず、重なったルールの id は data.overlappingPolicyIds。E2E-A18c) (E2E-A18)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:billing-review",
+   "params": [],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "54a56c2c739c"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_billing_policies_policyId_confirm",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2BillingPoliciesByPolicyIdConfirm",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/billing-policies/{policyId}/confirm",
+   "summary": "福祉用具 v2: 課金ルールの承認 (根拠が要る。未確認の扱いが残っていれば断る。版の不一致の 409 version_conflict は今の版の currentVersion と「承認していません」の文。E2E-A18c) (E2E-A18)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:billing-review",
+   "params": [
+    {
+     "name": "policyId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "19f420380415"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_billing_policies_policyId_delete",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2BillingPoliciesByPolicyIdDelete",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/billing-policies/{policyId}/delete",
+   "summary": "福祉用具 v2: 未確認の課金ルールを消す (理由が要る。承認したルールは 422 policy_confirmed で、期間を終える。確かめた後に確定が入れば 409 version_conflict で、currentVersion は今の版・文は「何も消していません」。E2E-A18c) (E2E-A18b)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:billing-review",
+   "params": [
+    {
+     "name": "policyId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "d52ca15c5403"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_billing_policies_policyId_end",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2BillingPoliciesByPolicyIdEnd",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/billing-policies/{policyId}/end",
+   "summary": "福祉用具 v2: 課金ルールの適用の期間を終える (月の 1 日だけ。縮めるだけ。締めた月にかかる終わり方は 422 policy_end_in_closed_month。理由が要る。確認済みのルールも。終えた日・人・理由を残す。版の不一致の 409 は今の版の currentVersion と「期間を終えていません」の文。締めの保存先が無ければ 503 で終えない。E2E-A18c) (E2E-A18b)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:billing-review",
+   "params": [
+    {
+     "name": "policyId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "0014ce29a80f"
+  },
+  {
    "id": "get_api_welfare_equipment_v2_capabilities",
    "ns": "app",
    "group": "welfareEquipment",
@@ -47264,13 +51590,28 @@
    "name": "getV2Cases",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/cases",
-   "summary": "福祉用具 v2: 相談案件の一覧 (事業所内、担当・状態で絞り込み)",
+   "summary": "福祉用具 v2: 相談案件の一覧 (事業所内、担当・状態で絞り込み。cursor で続き)",
    "tags": [
     "福祉用具"
    ],
    "auth": "both",
    "scope": "welfare-equipment:read",
-   "params": [],
+   "params": [
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "description": "1 ページの件数 (既定 100 / 上限 500)"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "前の応答の nextCursor をそのまま (このページの最後の行の位置。更新日時と id、wep1.…)。その位置の次の行から返す。前のページの最後の行の id も読める。見つからない id・壊れた位置は先頭から。2026-11-29 (STG-CPS22)"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -47278,7 +51619,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "2a716ace6418"
+   "sig": "61930d494597"
   },
   {
    "id": "post_api_welfare_equipment_v2_cases",
@@ -47310,7 +51651,7 @@
    "name": "getV2CasesByCaseId",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/cases/{caseId}",
-   "summary": "福祉用具 v2: 相談案件の詳細 (他事業所の案件は 404)",
+   "summary": "福祉用具 v2: 相談案件の詳細 (他事業所の案件は 404。監査の記録から組み立てた履歴 history を付ける)",
    "tags": [
     "福祉用具"
    ],
@@ -47370,7 +51711,7 @@
    "name": "postV2CasesByCaseIdAssign",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/cases/{caseId}/assign",
-   "summary": "福祉用具 v2: 相談案件の担当割当 (受付済みなら状態も担当割当へ進む)",
+   "summary": "福祉用具 v2: 相談案件の担当割当 (受付済みなら状態も担当割当へ進む。次にやること・期限も保存する)",
    "tags": [
     "福祉用具"
    ],
@@ -47483,7 +51824,7 @@
    "name": "getV2Consents",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/consents",
-   "summary": "福祉用具 v2: 同意の一覧",
+   "summary": "福祉用具 v2: 同意の一覧 (利用者・対象の文書 documentId・版 documentRevision で絞り込み)",
    "tags": [
     "福祉用具"
    ],
@@ -47506,7 +51847,7 @@
    "name": "postV2Consents",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/consents",
-   "summary": "福祉用具 v2: 同意の記録 (同意時点の本文 hash が必須)",
+   "summary": "福祉用具 v2: 同意の記録 (同意時点の本文 hash が必須)。計画書なら同じ利用者・事業所の確定した福祉用具サービス計画書の今の版 (STG-CPS10)。計画書でない文書は同じ法人・事業所・利用者の文書の今の版 (STG-CPS12)。取り消した・保管した文書 (document_void)・新しい版のある文書 (document_superseded) には記録しない (STG-CPS13)",
    "tags": [
     "福祉用具"
    ],
@@ -47582,7 +51923,7 @@
    "name": "getV2Contracts",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/contracts",
-   "summary": "福祉用具 v2: 契約の一覧 (利用者・状態・案件で絞り込み)",
+   "summary": "福祉用具 v2: 契約の一覧 (利用者・状態・案件・明細の行 ID (lineId。cpos#1388) で絞り込み。月額の合計 monthlyUnitsTotal・selfPayMonthlyYen・unclassifiedMonthlyYen は 1 個あたり × 数量の和。E2E-A18c。保険の貸与の単位数は 1 個の月額 × 数量 を 10 円で割って丸める。今月の課金ルールの数量の扱い quantityMultiplies と、月の計算と同じ数え方の単位数 billedMonthlyUnitsTotal。E2E-A18d)",
    "tags": [
     "福祉用具"
    ],
@@ -47605,7 +51946,7 @@
    "name": "postV2Contracts",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/contracts",
-   "summary": "福祉用具 v2: 契約の作成 (下書き。明細の行 ID は永続)",
+   "summary": "福祉用具 v2: 契約の作成 (下書き。明細の行 ID は永続)。相談案件・確定した計画書の今の版・比較提案の採用品目をサーバで確かめ、proposalId・productId・supplyKind を導く。比較提案を経ない保険の品目は 422 (STG-CPS10)",
    "tags": [
     "福祉用具"
    ],
@@ -47658,7 +51999,7 @@
    "name": "patchV2ContractsByContractId",
    "method": "PATCH",
    "path": "/api/welfare-equipment/v2/contracts/{contractId}",
-   "summary": "福祉用具 v2: 契約の部分更新 (内容は合意前のみ。状態は下書き ↔ 内容確認済み)",
+   "summary": "福祉用具 v2: 契約の部分更新 (内容は合意前のみ。状態は下書き ↔ 内容確認済み)。取り消した契約は何も直せない (contract_void)。合意した契約の計画書・比較提案・相談案件は改訂から (contract_immutable) (STG-CPS12)。終了した契約は何も直せない (contract_immutable、新しい契約を作る。STG-CPS13)",
    "tags": [
     "福祉用具"
    ],
@@ -47688,7 +52029,7 @@
    "name": "postV2ContractsByContractIdAgree",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/contracts/{contractId}/agree",
-   "summary": "福祉用具 v2: 契約の合意 (内容確認済み + 有効な同意が前提)",
+   "summary": "福祉用具 v2: 契約の合意 (内容確認済み + 有効な同意が前提)。同意は契約の計画書のその版 (consentTarget) への同意であること (STG-CPS10)。改訂版は、改訂の連なりのどの合意にも使っていない同意だけ。改訂元と同じ計画書の版への同意は、改訂版を作った後に記録したものだけ (consent_reused、STG-CPS12・CPS13)。書き込みの取引の中で計画書・相談案件・比較提案を読み直し、変わっていれば合意をやり直したときと同じ 422 (STG-CPS17)。409 は REVISION_CONFLICT (currentVersion なし)・まれに CONTRACT_BINDING_AMBIGUOUS、503 AFFECTED_WORK_LIMIT",
    "tags": [
     "福祉用具"
    ],
@@ -47718,7 +52059,7 @@
    "name": "postV2ContractsByContractIdAmend",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/contracts/{contractId}/amend",
-   "summary": "福祉用具 v2: 契約の改訂 (正本は上書きせず、改訂 draft を作る)",
+   "summary": "福祉用具 v2: 契約の改訂 (正本は上書きせず、改訂 draft を作る)。計画書の版 (planDocument) の指定し直しが必須 (STG-CPS10)。改訂できるのは合意した契約 (同意済み・利用中) だけ。内容確認済みは 422 contract_not_agreed (下書きに戻して直す。CPOS-G86o)",
    "tags": [
     "福祉用具"
    ],
@@ -47770,6 +52111,132 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "ee1d95828d02"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_contracts_contractId_lines_lineId_exception_benefit",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2ContractsByContractIdLinesByLineIdExceptionBenefit",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/contracts/{contractId}/lines/{lineId}/exception-benefit",
+   "summary": "福祉用具 v2: 軽度者の例外給付の確認 (明細ごとに確かめた日と期間。{ confirmed: false, reason } で取り下げ) (E2E-A18)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:contract-approve",
+   "params": [
+    {
+     "name": "contractId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "lineId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "4b7970119d94"
+  },
+  {
+   "id": "get_api_welfare_equipment_v2_contracts_contractId_month_eligibility",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2ContractsByContractIdMonthEligibility",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/contracts/{contractId}/month-eligibility",
+   "summary": "福祉用具 v2: 保険資格の確認・例外給付の確認がその月に効くか (?serviceMonth=YYYY-MM。改訂の連なりをたどった結果。月の実績と同じ決め方。読むだけ。E2E-A18d)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:read",
+   "params": [
+    {
+     "name": "contractId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "2dd1ab2193e4"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_contracts_contractId_verify_insurance",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2ContractsByContractIdVerifyInsurance",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/contracts/{contractId}/verify-insurance",
+   "summary": "福祉用具 v2: 保険資格の確認 (被保険者証を確かめた日を契約に残す。月の実績はこの記録のある契約を確認済みとして扱う。{ verified: false, reason } で取り消し) (E2E-A18)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:contract-approve",
+   "params": [
+    {
+     "name": "contractId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "437cb2b0c973"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_contracts_contractId_void",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2ContractsByContractIdVoid",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/contracts/{contractId}/void",
+   "summary": "福祉用具 v2: 契約の取消し (合意前の下書き・内容確認済みだけ。理由が必須。物理削除しない) (STG-CPS10)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:void",
+   "params": [
+    {
+     "name": "contractId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "384dfc4569e7"
   },
   {
    "id": "get_api_welfare_equipment_v2_document_deliveries",
@@ -47854,13 +52321,52 @@
    "name": "getV2Documents",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/documents",
-   "summary": "福祉用具 v2: 書類一覧 (受領原本と自社文書を分け、出力と交付も分ける)",
+   "summary": "福祉用具 v2: 書類一覧 (受領原本と自社文書を分け、出力と交付も分ける。masterUserId は本人で絞ってから上限 500 件。切ったら truncated・limit・truncatedMessage で知らせる)",
    "tags": [
     "福祉用具"
    ],
    "auth": "both",
    "scope": "welfare-equipment:read",
-   "params": [],
+   "params": [
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "本人で絞る (付けたときは insuredNumber も今までどおり一致する書類だけ)"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "masterUserId を付けないとき、1 人に絞る。本人のどのキーでもよい (10 桁の番号・H+9 桁・mu_…・tmp-…・前の番号・統合で消えた mu)。本人の全部のキーの行を返す の書類を返す (更新の新しい順に束ねてから上限 500 件を当てる。前の番号を今ほかの方が持っていればその方)。本人を引けない値 (ほかの組織の方・居ない番号・キーの形でない値) は今までどおり完全一致。本人に着地して別名表だけを読めないときは渡したキーの行だけを返し、ヘッダ X-Cpos-Person-Lookup: failed と本文の personLookup: failed を付ける [CPOS-G74q]"
+    },
+    {
+     "name": "documentType",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "query",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -47868,7 +52374,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "9d4d83200e60"
+   "sig": "303d0a9736bc"
   },
   {
    "id": "get_api_welfare_equipment_v2_exports",
@@ -48006,13 +52512,45 @@
    "name": "getV2Handoffs",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/handoffs",
-   "summary": "福祉用具 v2: 他職種連携の一覧 (緊急時は案内つき)",
+   "summary": "福祉用具 v2: 他職種連携の一覧 (送った相談と届いた相談。緊急時は案内つき)",
    "tags": [
     "福祉用具"
    ],
    "auth": "both",
    "scope": "welfare-equipment:handoff-receive",
-   "params": [],
+   "params": [
+    {
+     "name": "direction",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "inbound は届いた相談 (一度も送っていない相談を除く)、outbound は送った相談。無指定は両方。ほかの値は 400"
+    },
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "purpose",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "assignedToUserId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -48020,7 +52558,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "54f494d621c2"
+   "sig": "a686d15c4957"
   },
   {
    "id": "post_api_welfare_equipment_v2_handoffs",
@@ -48052,7 +52590,7 @@
    "name": "getV2HandoffsByHandoffId",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/handoffs/{handoffId}",
-   "summary": "福祉用具 v2: 連携の詳細 (限定共有要旨)",
+   "summary": "福祉用具 v2: 連携の詳細 (限定共有要旨。送った事業所と送り先の事業所から読める。送り先からは下書きを除く)",
    "tags": [
     "福祉用具"
    ],
@@ -48136,13 +52674,51 @@
    "sig": "058a7e7fe97f"
   },
   {
+   "id": "get_api_welfare_equipment_v2_handoffs_destinations",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2HandoffsDestinations",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/handoffs/destinations",
+   "summary": "福祉用具 v2: 相談の送り先の候補 (法人の福祉用具の事業所の id と名前だけ)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:handoff-send",
+   "params": [
+    {
+     "name": "toApp",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "送り先のアプリ。いまは we (福祉用具) だけ。無指定は we"
+    },
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "相談する方。付けると、呼ぶ側の事業所がその方の担当のときだけ各候補に servesPerson (その方の担当か) を足す。無い・呼ぶ側が担当でなければ id と name だけ"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "46365a112022"
+  },
+  {
    "id": "get_api_welfare_equipment_v2_imports_importId",
    "ns": "app",
    "group": "welfareEquipment",
    "name": "getV2ImportsByImportId",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/imports/{importId}",
-   "summary": "福祉用具 v2: 取込の結果 (行別。エラー・要確認も隠さない)",
+   "summary": "福祉用具 v2: 取込の結果 (行別。エラー・要確認も隠さない。台帳の取込は今の商品マスタに無いコードの一覧も返す)",
    "tags": [
     "福祉用具"
    ],
@@ -48172,7 +52748,7 @@
    "name": "postV2ImportsByImportIdApply",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/imports/{importId}/apply",
-   "summary": "福祉用具 v2: 取込の適用 (人の承認後。除外は理由つきで残す)",
+   "summary": "福祉用具 v2: 取込の適用 (人の承認後。除外は理由つきで残す。台帳の取込は商品マスタに無いコードの行も行の値で受け、その件数と一覧を返す)",
    "tags": [
     "福祉用具"
    ],
@@ -48292,7 +52868,7 @@
    "name": "postV2ImportsPreview",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/imports/preview",
-   "summary": "福祉用具 v2: 取込の下見 (原本を残し、1 件も書き込まない)",
+   "summary": "福祉用具 v2: 取込の下見 (原本を残し、1 件も書き込まない。台帳の取込は商品マスタに無いコードの件数と一覧も返す)",
    "tags": [
     "福祉用具"
    ],
@@ -48573,7 +53149,7 @@
    "name": "getV2Logistics",
    "method": "GET",
    "path": "/api/welfare-equipment/v2/logistics",
-   "summary": "福祉用具 v2: 納品・交換・回収の一覧",
+   "summary": "福祉用具 v2: 納品・交換・回収の一覧 (?jobId= で 1 件に絞ると、確定の前の材料 gate を付けて返す)",
    "tags": [
     "福祉用具"
    ],
@@ -48596,7 +53172,7 @@
    "name": "postV2Logistics",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/logistics",
-   "summary": "福祉用具 v2: 作業の登録 (現場の確認は未記録で始まる)",
+   "summary": "福祉用具 v2: 作業の登録 (現場の確認は未記録で始まる。contractId があれば利用者・案件・区分・明細を契約から決める。取り消した契約からは作らない。回収の作業は collectionOfPlacementIds で回収する台帳の行を名指しできる。cpos#1388)",
    "tags": [
     "福祉用具"
    ],
@@ -48613,13 +53189,43 @@
    "sig": "78fb06a96a11"
   },
   {
+   "id": "get_api_welfare_equipment_v2_logistics_jobId",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2LogisticsByJobId",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/logistics/{jobId}",
+   "summary": "福祉用具 v2: 作業 1 件 (status・明細の品名と月額・確定のゲートの材料と判定 gate)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:read",
+   "params": [
+    {
+     "name": "jobId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "a770adb73ca6"
+  },
+  {
    "id": "post_api_welfare_equipment_v2_logistics_jobId_complete",
    "ns": "app",
    "group": "welfareEquipment",
    "name": "postV2LogisticsByJobIdComplete",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/logistics/{jobId}/complete",
-   "summary": "福祉用具 v2: 作業の実施記録 (finalize で確定ゲートを通り、台帳を作る)",
+   "summary": "福祉用具 v2: 作業の実施記録 (finalize で確定ゲートを通り、台帳を作る。回収の作業は名指しした台帳の行を collected・endedOn = 実施日にする。cpos#1388)",
    "tags": [
     "福祉用具"
    ],
@@ -49219,7 +53825,7 @@
    "name": "postV2MonthlyActualsPreview",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/monthly-actuals/preview",
-   "summary": "福祉用具 v2: 月次実績の計算 (未確認の課金ルールでは確定させない)",
+   "summary": "福祉用具 v2: 月次実績の計算 (未確認の課金ルールでは確定させない。回収日・終了した契約の終了日はその日も使った日として数える。E2E-A18b)",
    "tags": [
     "福祉用具"
    ],
@@ -49236,13 +53842,44 @@
    "sig": "4108e894f379"
   },
   {
+   "id": "get_api_welfare_equipment_v2_monthly_closes",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2MonthlyCloses",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/monthly-closes",
+   "summary": "福祉用具 v2: 月の締めの状態を月で読む (締めの記録が無い月は空の一覧。404 にしない)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:read",
+   "params": [
+    {
+     "name": "serviceMonth",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "description": "対象月 (YYYY-MM)。無い・読めないときは 422"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "d4f7835dc168"
+  },
+  {
    "id": "post_api_welfare_equipment_v2_monthly_closes_closeId_close",
    "ns": "app",
    "group": "welfareEquipment",
    "name": "postV2MonthlyClosesByCloseIdClose",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/monthly-closes/{closeId}/close",
-   "summary": "福祉用具 v2: 月次の締め (古い計算では締めない。確定できない行があれば締めない)",
+   "summary": "福祉用具 v2: 月次の締め (古い計算では締めない = 422 preview_stale。文は理由ごと (対象の一覧・契約・納品の内容・課金ルール・計算のしかた)。E2E-A18c。確定できない行があれば締めない。読んだ版のときだけ書き、間にほかの操作が書いていたら 409 version_conflict。E2E-A18d)",
    "tags": [
     "福祉用具"
    ],
@@ -49272,7 +53909,7 @@
    "name": "postV2MonthlyClosesByCloseIdExport",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/monthly-closes/{closeId}/export",
-   "summary": "福祉用具 v2: 請求候補への連携 (業務キーに再計算版を含めない)",
+   "summary": "福祉用具 v2: 請求候補への連携 (業務キーに再計算版を含めない。読んだ版のときだけ書き、間に CPOS の確定の印などが書いていたら 409 version_conflict。CPOS の確定の印 cposActualsConfirmedAt を残す。E2E-A18d)",
    "tags": [
     "福祉用具"
    ],
@@ -49332,7 +53969,7 @@
    "name": "postV2MonthlyClosesByCloseIdReopen",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/monthly-closes/{closeId}/reopen",
-   "summary": "福祉用具 v2: 締め直し (理由が必須。送出済みの記録は消さない)",
+   "summary": "福祉用具 v2: 締め直し (理由が必須。送出済みの記録は消さない。CPOS で確定・承認した福祉用具の月の実績がある月は 422 actuals_confirmed_in_cpos (承認済みがあれば「請求の担当に差し戻しを頼んでから」の文。E2E-A18c)、確かめられなければ (CPOS の実績の保存先が配線されていないときも。E2E-A18c) 422 actuals_unverifiable_in_cpos。E2E-A18b。確かめた後に CPOS で確定が入れば 409 version_conflict で開け直さない。E2E-A18c)",
    "tags": [
     "福祉用具"
    ],
@@ -49568,6 +54205,44 @@
    "sig": "9951bf0eda4d"
   },
   {
+   "id": "get_api_welfare_equipment_v2_person_equipment",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "getV2PersonEquipment",
+   "method": "GET",
+   "path": "/api/welfare-equipment/v2/person-equipment",
+   "summary": "利用者 1 人の現在の福祉用具 (種目・商品名・貸与/販売・期間・提供事業所)。担当している他の事業所から読む",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:person-read",
+   "params": [
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "利用者の不変 ID (mu_*)。こちらを優先して使う"
+    },
+    {
+     "name": "insuredNumber",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "被保険者番号 (過去の番号・仮番号でも本人に着地する)。masterUserId が無いとき"
+    }
+   ],
+   "hasBody": false,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": true,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "9e6bf7592c4b"
+  },
+  {
    "id": "get_api_welfare_equipment_v2_placements",
    "ns": "app",
    "group": "welfareEquipment",
@@ -49580,7 +54255,40 @@
    ],
    "auth": "both",
    "scope": "welfare-equipment:read",
-   "params": [],
+   "params": [
+    {
+     "name": "masterUserId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "productId",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "contractLineId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "契約の明細の行 ID で絞る"
+    },
+    {
+     "name": "contractId",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "契約で絞る (STG-CPS14)。各行の contractId と同じ決まり: 納品から生まれた行は納品の作業の契約、ほかは改訂の連なりの今有効な版。読めない・別の事業所の契約は 0 件"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -49588,7 +54296,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "a13f66942a07"
+   "sig": "5afd036e297c"
   },
   {
    "id": "patch_api_welfare_equipment_v2_placements_placementId",
@@ -49657,7 +54365,7 @@
    "name": "postV2Plans",
    "method": "POST",
    "path": "/api/welfare-equipment/v2/plans",
-   "summary": "福祉用具 v2: 計画書の下書きを作る (空、または過去の計画書の本文を写す。本人の識別と計画期間は写さない)",
+   "summary": "福祉用具 v2: 計画書の下書きを作る (空、または過去の計画書の本文を写す。本人の識別と計画期間は写さない)。相談案件 caseId を付けて空から作ると、確定した比較提案の採用品目を品目に入れる (STG-CPS10)",
    "tags": [
     "福祉用具"
    ],
@@ -49702,6 +54410,36 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "1700a2bff24d"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_plans_documentId_adopted_items",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2PlansByDocumentIdAdoptedItems",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/plans/{documentId}/adopted-items",
+   "summary": "福祉用具 v2: 相談案件の確定した比較提案の採用品目を、下書きの計画書の品目に足す (今ある行は変えない。行の planItemId = 比較提案の itemId) (STG-CPS10)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:write",
+   "params": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "1df07b16722b"
   },
   {
    "id": "post_api_welfare_equipment_v2_plans_documentId_approve",
@@ -50082,6 +54820,36 @@
    "fakeBody": false,
    "mcp": null,
    "sig": "74682d289404"
+  },
+  {
+   "id": "post_api_welfare_equipment_v2_prices_priceId_end",
+   "ns": "app",
+   "group": "welfareEquipment",
+   "name": "postV2PricesByPriceIdEnd",
+   "method": "POST",
+   "path": "/api/welfare-equipment/v2/prices/{priceId}/end",
+   "summary": "福祉用具 v2: 承認した自社価格・仕入の価格の期間を終える (今日以降・今の終わりより前。価格を変えるときに使う)",
+   "tags": [
+    "福祉用具"
+   ],
+   "auth": "both",
+   "scope": "welfare-equipment:price-manage",
+   "params": [
+    {
+     "name": "priceId",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "hasBody": true,
+   "bodyRequired": false,
+   "facilityRequired": false,
+   "hasResponseSchema": false,
+   "fake": false,
+   "fakeBody": false,
+   "mcp": null,
+   "sig": "34d43b0555b9"
   },
   {
    "id": "get_api_welfare_equipment_v2_product_candidates",
@@ -50830,7 +55598,36 @@
    ],
    "auth": "both",
    "scope": "welfare-equipment:read",
-   "params": [],
+   "params": [
+    {
+     "name": "urgency",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "急ぎ具合で絞る。overdue / today / soon / scheduled / unscheduled をカンマ区切り (同じ名前の繰り返しも可)"
+    },
+    {
+     "name": "dueBefore",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "期限がこの日以前 (その日を含む。YYYY-MM-DD、日本時間) の仕事だけ。期限の無い仕事は入らない"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "1 ページの件数。既定 100、上限 500"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "description": "前の応答の nextCursor (続きの位置)"
+    }
+   ],
    "hasBody": false,
    "bodyRequired": false,
    "facilityRequired": false,
@@ -50838,7 +55635,7 @@
    "fake": false,
    "fakeBody": false,
    "mcp": null,
-   "sig": "03b2ef7ea211"
+   "sig": "1b35d364caba"
   },
   {
    "id": "post_api_workspace_governance_diagnose",

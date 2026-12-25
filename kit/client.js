@@ -69,7 +69,12 @@ export function connectionMode(o = {}) {
   if ((o.argv ?? process.argv).includes('--mock')) return 'mock';
   const u = String(o.baseUrl ?? '').trim();
   if (!u) return 'unset';
-  return /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(u) ? 'mock' : 'staging';
+  // 正規表現の前方一致にしない (http://127.0.0.1:x@evil/ の本当のホストは evil)。URL を解析し、ホストで比べる
+  let url;
+  try { url = new URL(u); } catch { return 'staging'; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'staging';
+  if (url.username || url.password) return 'staging';
+  return url.hostname === '127.0.0.1' || url.hostname === 'localhost' ? 'mock' : 'staging';
 }
 
 /**

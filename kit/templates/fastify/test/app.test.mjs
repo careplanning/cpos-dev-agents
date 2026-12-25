@@ -155,3 +155,43 @@ test('本文が壊れていれば 400 で、CPOS には行かない', async () =
   const res = await app.inject({ method: 'POST', url: '/api/notes', headers: { host: HOST, cookie: sessionFor({ mode: 'all' }), 'content-type': 'application/json' }, payload: '{' });
   assert.equal(res.statusCode, 400);
 });
+
+test('別の事業所のメモは、職員が ID を知っていても見られず、変えられず、取り消せない (404。無い ID と見分けが付かない)', async (t) => {
+  const store = cpos.appData(env.appDataAppId ?? '{{appId}}');
+  const staff = sessionFor({ mode: 'list', ids: [main.id] });      // この事業所だけの職員
+  const both = sessionFor({ mode: 'list', ids: [main.id, other.id] });   // 両方を見てよい職員 (画面はもう一方の事業所)
+  const made = [];
+  const send = async (method, id, cookie, facilityId) => {
+    const res = method === 'PUT'
+      ? await inject('PUT', `/api/notes/${id}`, { cookie, body: { facilityId, text: '書き換え' } })
+      : await inject(method, q(`/api/notes/${id}`, facilityId), { cookie });
+    return { status: res.statusCode, body: res.body };
+  };
+  try {
+    try {
+      made.push([await store.create('notes', { text: 'よその事業所' }, { facilityId: other.id }), staff, main.id]);
+      made.push([await store.create('notes', { text: 'この事業所' }, { facilityId: main.id }), both, other.id]);   // PUT の本文の facilityId を変えても、別の事業所へは移せない
+      if (!env.external) made.push([await store.create('notes', { text: '事業所なし' }, { scope: 'organization' }), staff, main.id]);
+    } catch (e) {
+      if (env.external && e.status === 403) return t.skip(`本物の CPOS が 403: ${e.message.slice(0, 120)}`);
+      throw e;
+    }
+    for (const [rec, cookie, facilityId] of made) {
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        const res = await send(method, rec.id, cookie, facilityId);
+        assert.equal(res.status, 404, `${method} ${rec.data.text}: ${res.body}`);
+        assert.deepEqual(res, await send(method, 'no-such-note', cookie, facilityId), `${method} 無い ID と同じ応答`);
+      }
+      // 見てよい事業所の外を指すと、今までどおり事業所の選び直しを求める 403 (メモが有るかどうかは分からない)
+      if (cookie === staff) for (const method of ['GET', 'PUT', 'DELETE']) {
+        const res = await send(method, rec.id, staff, other.id);
+        assert.equal(res.status, 403, method);
+        assert.deepEqual(res, await send(method, 'no-such-note', staff, other.id), `${method} 無い ID と同じ応答`);
+      }
+      const kept = await store.get('notes', rec.id, { facilityId });
+      assert.deepEqual([kept.data, kept.facilityId, kept.updatedAt], [rec.data, rec.facilityId, rec.updatedAt], '記録は変わらない');
+    }
+  } finally {
+    for (const [rec] of made) await store.remove('notes', rec.id, { facilityId: main.id }).catch(() => {});
+  }
+});

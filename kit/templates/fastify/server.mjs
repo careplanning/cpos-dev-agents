@@ -27,7 +27,7 @@
 import Fastify from 'fastify';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { createCposClient, CposApiError, CposClientError, tokenResolver } from '@cpos/kit/client';
+import { createCposClient, CposApiError, CposClientError, tokenResolver, connectionMode } from '@cpos/kit/client';
 import { fastifyLoginGate, canSeeFacility } from '@cpos/kit/app-kit';
 
 const APP_ID = '{{appId}}';
@@ -91,6 +91,15 @@ export function createApp({ cposBaseUrl, cposToken, cposFetch, appDataAppId, ses
     return (await cpos.masterUsers.list({ facilityId })).some((u) => u.masterUserId === masterUserId);
   }
 
+  // 1 件の口はここで事業所を照らす (App Token は組織全体のメモを読めて、CPOS は 1 件の読み書きで事業所を見ないため)。違えば無い ID と同じ 404
+  async function noteInFacility(id, facility) {
+    const rec = await notes.get(RESOURCE, id, { facilityId: facility.id }).catch((e) => { if (e.status === 404) return null; throw e; });
+    if (!rec || rec.facilityId !== facility.id) {
+      throw Object.assign(new CposClientError('このメモは見つかりません。取り消されたか、別の事業所のメモの可能性があります', '選んでいる事業所を確かめて、メモの一覧から選び直してください'), { status: 404, error: 'not_found' });
+    }
+    return rec;
+  }
+
   // CPOS の失敗は hint ごとそのまま返す (開発中はこれが一番の手がかり)
   app.setErrorHandler((e, req, reply) => {
     if (e instanceof CposApiError || e instanceof CposClientError) return reply.code(e.status ?? 500).send({ ok: false, error: e.error ?? e.message, message: e.message, hint: e.hint, requiredScope: e.requiredScope });
@@ -125,18 +134,19 @@ export function createApp({ cposBaseUrl, cposToken, cposFetch, appDataAppId, ses
   });
   app.get('/api/notes/:id', async (req) => {
     const { facility } = await resolveFacility(req.session, req.query.facilityId);
-    return notes.get(RESOURCE, req.params.id, { facilityId: facility.id });
+    return noteInFacility(req.params.id, facility);
   });
   app.put('/api/notes/:id', async (req, reply) => {
     const body = req.body ?? {};
     if (typeof body.text !== 'string') return reply.code(400).send({ ok: false, error: 'text が必要です' });
     const { facility } = await resolveFacility(req.session, body.facilityId ?? req.query.facilityId);
-    const cur = await notes.get(RESOURCE, req.params.id, { facilityId: facility.id });   // data は丸ごと置き換わる。読んでから混ぜる
-    return notes.update(RESOURCE, req.params.id, { ...cur.data, text: body.text.slice(0, 500) }, { facilityId: facility.id });
+    const cur = await noteInFacility(req.params.id, facility);   // data は丸ごと置き換わる。読んでから混ぜる
+    return notes.update(RESOURCE, cur.id, { ...cur.data, text: body.text.slice(0, 500) }, { facilityId: facility.id });
   });
   app.delete('/api/notes/:id', async (req, reply) => {
     const { facility } = await resolveFacility(req.session, req.query.facilityId);
-    await notes.remove(RESOURCE, req.params.id, { facilityId: facility.id });
+    const cur = await noteInFacility(req.params.id, facility);
+    await notes.remove(RESOURCE, cur.id, { facilityId: facility.id });
     return reply.code(204).send();
   });
 
@@ -237,7 +247,8 @@ export function configFromEnv(env = process.env) {
 
 /** 本物に向けるときの関門: セッションの秘密が無ければ起動しない (起動ごとに変わる秘密で公開しない)。 */
 export function startGuard(cfg) {
-  const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(cfg.cposBaseUrl);
+  // URL を解析してホストで比べる (http://127.0.0.1:x@evil/ を手元と見なさない)
+  const local = connectionMode({ baseUrl: cfg.cposBaseUrl, argv: [] }) === 'mock';
   if (local || cfg.sessionSecret) return null;
   return [
     `起動を止めました: ${cfg.cposBaseUrl} は KIT 模擬サーバではないのに {{APP}}_SESSION_SECRET がありません。`,

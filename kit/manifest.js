@@ -83,8 +83,10 @@ export function validateManifest(manifest) {
         if (s === '*' || /:\*$/.test(String(s))) warnings.push(`apiTokenScopes の ${s} は広すぎます (ワイルドカード)。必要なスコープだけを列挙してください。事故のときの被害が全機能に及びます`);
       }
     }
-    if (Array.isArray(m.apiTokenScopes) && m.apiTokenScopes.includes('apps:admin')) {
-      errors.push('apiTokenScopes の apps:admin は管理者の PAT 専用で、App Token には付けられません (CPOS は候補から除外する)。外してください');
+    if (Array.isArray(m.apiTokenScopes)) {
+      for (const s of ['apps:admin', 'users:admin', 'organizations:provision', 'e2e-harness:write']) {
+        if (m.apiTokenScopes.includes(s)) errors.push(`apiTokenScopes の ${s} は管理者の PAT 専用で、App Token には付けられません (CPOS は候補から除外する)。外してください`);
+      }
     }
     // CPOS が appId ごとに持つ scope の上限 (2026-09-27 時点。OpenAPI に出ないので写しを持つ)。
     // 上限の外は取込で黙って捨てられ、発行・編集は 400、発行済みのトークンでも効かない
@@ -96,6 +98,12 @@ export function validateManifest(manifest) {
     if (m.isPublic === true) warnings.push('isPublic は初回登録時にだけ使われます。再取込では上書きされません (以後は CPOS 管理画面の設定が正)');
     if (Array.isArray(m.resources)) {
       m.resources.forEach((r, i) => {
+        if (r && r.writeRoles !== undefined) {
+          const w = r.writeRoles;
+          if (!Array.isArray(w) || w.length === 0 || w.some((x) => x !== 'app-token' && x !== 'admin')) {
+            errors.push(`resources[${i}].writeRoles は 'app-token' と 'admin' の空でない配列で書きます (絞らないときはキーごと書かない)`);
+          }
+        }
         if (r && r.schema !== undefined) for (const it of checkResourceSchema(r.schema)) errors.push(`resources[${i}].schema ${it.path}: ${it.message}`);
       });
     }

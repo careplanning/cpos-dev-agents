@@ -170,3 +170,27 @@ test('create: staging を選んでも URL が無ければ模擬に倒す。URL �
   r = run(base, 'create', join(base, 'a2'), '--name', 'a', '--app-id', 'a2', '--yes', '--kit-dep', 'github:example/cpos-kit');
   assert.notEqual(r.status, 0); assert.match(r.stdout + r.stderr, /空ではありません/); assert.match(r.stdout + r.stderr, /rm -rf/);
 });
+
+test('connectionMode: URL を解析してホストで比べる (http://127.0.0.1:x@evil/ は模擬サーバではない。KIT-13)', () => {
+  for (const u of ['http://127.0.0.1:4300', 'http://localhost:4300/', 'https://localhost', 'http://127.0.0.1']) assert.equal(connectionMode({ baseUrl: u, argv: [] }), 'mock', u);
+  for (const u of ['http://127.0.0.1:x@evil.example/', 'http://localhost@evil.example/', 'http://127.0.0.1.evil.example/', 'http://localhost.evil.example:4300', 'ftp://127.0.0.1/', 'not a url']) assert.equal(connectionMode({ baseUrl: u, argv: [] }), 'staging', u);
+});
+
+test('node の雛形の startGuard: 利用者情報 (@) で 127.0.0.1 に見せた URL では起動を止める (KIT-13)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cpos-kit-guard-'));
+  const dest = join(dir, 'app');
+  const r = run(dir, 'create', dest, '--name', '関門', '--app-id', 'guard', '--sample', 'node', '--yes');
+  assert.equal(r.status, 0, r.stderr);
+  linkKit(dest);
+  const { startGuard } = await import(join(dest, 'server.mjs'));
+  assert.equal(startGuard({ cposBaseUrl: 'http://127.0.0.1:4300' }, {}), null);
+  assert.match(startGuard({ cposBaseUrl: 'http://127.0.0.1:x@evil.example/' }, {}), /起動を止めました/);
+  assert.match(startGuard({ cposBaseUrl: 'http://localhost.evil.example/' }, {}), /起動を止めました/);
+});
+
+test('fastify の雛形の startGuard も URL を解析して判定する (正規表現で前方一致しない。KIT-13)', () => {
+  const src = readFileSync(resolve(root, 'kit', 'templates', 'fastify', 'server.mjs'), 'utf8');
+  const guard = src.slice(src.indexOf('export function startGuard'), src.indexOf('\n}\n', src.indexOf('export function startGuard')));
+  assert.match(guard, /connectionMode\(/);
+  assert.doesNotMatch(guard, /127\\\.0\\\.0\\\.1/);
+});
